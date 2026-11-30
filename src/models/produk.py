@@ -1,18 +1,20 @@
+from abc import ABC, abstractmethod
 
-class Produk:
+
+class Produk(ABC):
     def __init__(self, kode, nama, kategori, harga_dasar):
+        if harga_dasar < 0:
+            raise ValueError("Harga tidak boleh negatif")
+
         self.kode = kode
         self.nama = nama
         self.kategori = kategori
         self.harga_dasar = harga_dasar
 
+    @abstractmethod
     def hitung_harga(self):
-        return self.harga_dasar
+        pass
 
+    @abstractmethod
     def tampilkan_info(self):
-        return (
-            f"Kode       : {self.kode}\n"
-            f"Nama       : {self.nama}\n"
-            f"Kategori   : {self.kategori}\n"
-            f"Harga      : Rp{self.hitung_harga():,.0f}"
-        )
+        pass
