@@ -4,12 +4,7 @@ from .produk import Produk
 
 class MenuSeblak(Produk):
     def __init__(self, kode, nama, harga_dasar, level_pedas):
-        super().__init__(
-            kode,
-            nama,
-            "Menu Utama",
-            harga_dasar
-        )
+        super().__init__(kode, nama, "Menu Utama", harga_dasar)
 
         self.level_pedas = level_pedas
 

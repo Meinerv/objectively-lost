@@ -1,12 +1,6 @@
 
 class Pesanan:
-    def __init__(
-        self,
-        id_pesanan,
-        pelanggan,
-        jenis_kuah="Berkuah",
-        catatan=""
-    ):
+    def __init__(self, id_pesanan, pelanggan, jenis_kuah="Berkuah", catatan=""):
         self.id_pesanan = id_pesanan
         self.pelanggan = pelanggan
         self.jenis_kuah = jenis_kuah
@@ -18,10 +12,7 @@ class Pesanan:
         if jumlah <= 0:
             raise ValueError("Jumlah harus lebih dari 0")
 
-        self.daftar_item.append({
-            "produk": produk,
-            "jumlah": jumlah
-        })
+        self.daftar_item.append({"produk": produk, "jumlah": jumlah})
 
     def hitung_total(self):
         total = 0

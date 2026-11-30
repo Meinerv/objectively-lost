@@ -4,12 +4,7 @@ from .produk import Produk
 
 class Topping(Produk):
     def __init__(self, kode, nama, harga_dasar, jenis_bahan):
-        super().__init__(
-            kode,
-            nama,
-            "Bahan Prasmanan",
-            harga_dasar
-        )
+        super().__init__(kode, nama, "Bahan Prasmanan", harga_dasar)
 
         self.jenis_bahan = jenis_bahan
 
