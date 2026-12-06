@@ -11,7 +11,6 @@ def format_rupiah(angka):
 def buat_dashboard(parent, daftar_pesanan=None,
                    daftar_transaksi=None, daftar_bahan_baku=None):
 
-    # Gunakan list asli agar perubahan data dapat terdeteksi.
     if daftar_pesanan is None:
         daftar_pesanan = []
 
