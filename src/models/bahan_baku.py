@@ -2,48 +2,57 @@ from datetime import date
 
 
 class BahanBaku:
-    def __init__(self, id_bahan, nama_bahan, jumlah_stok,
-                 satuan, tanggal_kedaluwarsa=None):
-        if jumlah_stok < 0:
-            raise ValueError("Stok tidak boleh negatif")
+    def __init__(self, kode_bahan, nama_bahan, stok,
+                 satuan, stok_minimum, tanggal_kedaluwarsa):
 
-        self.id_bahan = id_bahan
+        if stok < 0:
+            raise ValueError("Stok tidak boleh negatif.")
+
+        if stok_minimum < 0:
+            raise ValueError("Stok minimum tidak boleh negatif.")
+
+        self.kode_bahan = kode_bahan
         self.nama_bahan = nama_bahan
-        self.jumlah_stok = jumlah_stok
+        self.__stok = stok
         self.satuan = satuan
+        self.__stok_minimum = stok_minimum
         self.tanggal_kedaluwarsa = tanggal_kedaluwarsa
 
     def tambah_stok(self, jumlah):
         if jumlah <= 0:
             return False
 
-        self.jumlah_stok += jumlah
+        self.__stok += jumlah
         return True
 
     def kurangi_stok(self, jumlah):
-        if jumlah <= 0 or jumlah > self.jumlah_stok:
+        if jumlah <= 0:
             return False
 
-        self.jumlah_stok -= jumlah
+        if jumlah > self.__stok:
+            return False
+
+        self.__stok -= jumlah
         return True
 
     def cek_stok(self):
-        return self.jumlah_stok
+        return self.__stok
 
     def cek_kedaluwarsa(self):
         if self.tanggal_kedaluwarsa is None:
-            return "Tanggal kedaluwarsa belum diatur"
+            return False
 
-        if self.tanggal_kedaluwarsa < date.today():
-            return "Kedaluwarsa"
+        return self.tanggal_kedaluwarsa < date.today()
 
-        return "Masih layak"
+    def cek_stok_minimum(self):
+        return self.__stok <= self.__stok_minimum
 
     def tampilkan_info(self):
         return {
-            "id_bahan": self.id_bahan,
-            "nama_bahan": self.nama_bahan,
-            "jumlah_stok": self.jumlah_stok,
-            "satuan": self.satuan,
-            "kedaluwarsa": self.cek_kedaluwarsa()
+            "Kode Bahan": self.kode_bahan,
+            "Nama Bahan": self.nama_bahan,
+            "Stok": self.__stok,
+            "Satuan": self.satuan,
+            "Stok Minimum": self.__stok_minimum,
+            "Tanggal Kedaluwarsa": self.tanggal_kedaluwarsa
         }

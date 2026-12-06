@@ -1,6 +1,5 @@
 from datetime import datetime
 
-
 class Pesanan:
     STATUS_PESANAN = [
         "Menunggu Konfirmasi",

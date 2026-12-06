@@ -1,29 +1,55 @@
+from datetime import datetime
+
+
 class Ulasan:
     def __init__(self, id_ulasan, pelanggan, pesanan,
-                 rating, komentar=""):
+                 rating, komentar):
+
+        if pelanggan is None or pesanan is None:
+            raise ValueError("Pelanggan dan pesanan harus tersedia.")
+
         self.id_ulasan = id_ulasan
-        self.pelanggan = pelanggan
-        self.pesanan = pesanan
-        self.rating = rating
+        self.__pelanggan = pelanggan
+        self.__pesanan = pesanan
+        self.__rating = None
         self.komentar = komentar
-        self.status = "Belum Disimpan"
+        self.tanggal_ulasan = datetime.now()
+
+        if not self.validasi_rating(rating):
+            raise ValueError("Rating harus berupa angka 1 sampai 5.")
+
+        if pesanan.status != "Selesai":
+            raise ValueError("Ulasan hanya dapat diberikan setelah pesanan selesai.")
+
+        self.__rating = rating
+
+    def validasi_rating(self, rating):
+        return (
+            isinstance(rating, int)
+            and not isinstance(rating, bool)
+            and 1 <= rating <= 5
+        )
 
     def simpan_ulasan(self):
-        if not 1 <= self.rating <= 5:
+        if self.__rating is None:
             return False
 
-        if self.pesanan.status != "Selesai":
+        if self.__pesanan.status != "Selesai":
             return False
 
-        self.status = "Tersimpan"
+        if not self.komentar.strip():
+            return False
+
         return True
 
-    def tampilkan_info(self):
+    def tampilkan_ulasan(self):
         return {
-            "id_ulasan": self.id_ulasan,
-            "nama_pelanggan": self.pelanggan.nama,
-            "id_pesanan": self.pesanan.id_pesanan,
-            "rating": self.rating,
-            "komentar": self.komentar,
-            "status": self.status
+            "ID Ulasan": self.id_ulasan,
+            "Nama Pelanggan": self.__pelanggan.tampilkan_profil()["Nama"],
+            "Rating": self.__rating,
+            "Komentar": self.komentar,
+            "Tanggal Ulasan": self.tanggal_ulasan
         }
+
+    def get_rating(self):
+        return self.__rating

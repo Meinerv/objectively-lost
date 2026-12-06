@@ -1,3 +1,7 @@
+from .produk import Produk
+from .bahan_baku import BahanBaku
+
+
 class KomposisiBahan:
     def __init__(self, produk, bahan_baku, jumlah_pemakaian):
         if produk is None or bahan_baku is None:

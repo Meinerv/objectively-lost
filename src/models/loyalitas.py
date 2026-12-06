@@ -1,3 +1,6 @@
+from .pelanggan import Pelanggan
+
+
 class Loyalitas:
     def __init__(self, id_loyalitas, pelanggan):
         if pelanggan is None:
