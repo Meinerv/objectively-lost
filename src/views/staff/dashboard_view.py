@@ -21,10 +21,6 @@ def buat_dashboard(parent, daftar_pesanan=None,
     if daftar_bahan_baku is None:
         daftar_bahan_baku = []
 
-    # ==========================================
-    # TEMA DASHBOARD
-    # ==========================================
-
     style = ttk.Style()
 
     try:
@@ -47,10 +43,6 @@ def buat_dashboard(parent, daftar_pesanan=None,
 
     frame.columnconfigure(0, weight=1)
     frame.rowconfigure(4, weight=1)
-
-    # ==========================================
-    # HEADER
-    # ==========================================
 
     header = tk.Frame(frame, bg="#f1f5f9")
     header.grid(row=0, column=0, sticky="ew", pady=(0, 15))
@@ -82,9 +74,6 @@ def buat_dashboard(parent, daftar_pesanan=None,
     )
     waktu_label.grid(row=0, column=1, sticky="e")
 
-    # ==========================================
-    # NOTIFIKASI
-    # ==========================================
 
     notifikasi_var = tk.StringVar(
         value="Belum ada pesanan baru."
@@ -107,10 +96,6 @@ def buat_dashboard(parent, daftar_pesanan=None,
         sticky="ew",
         pady=(0, 15)
     )
-
-    # ==========================================
-    # KARTU RINGKASAN
-    # ==========================================
 
     kartu_frame = tk.Frame(frame, bg="#f1f5f9")
 
@@ -175,10 +160,6 @@ def buat_dashboard(parent, daftar_pesanan=None,
     nilai_pendapatan = buat_kartu(
         3, "PENDAPATAN", "#7c3aed"
     )
-
-    # ==========================================
-    # DAFTAR PESANAN
-    # ==========================================
 
     tk.Label(
         frame,
@@ -287,10 +268,6 @@ def buat_dashboard(parent, daftar_pesanan=None,
         foreground="#dc2626"
     )
 
-    # ==========================================
-    # UBAH STATUS PESANAN
-    # ==========================================
-
     kontrol_frame = tk.Frame(
         frame,
         bg="#f1f5f9"
@@ -331,10 +308,6 @@ def buat_dashboard(parent, daftar_pesanan=None,
         side="left",
         padx=5
     )
-
-    # ==========================================
-    # INFORMASI STOK
-    # ==========================================
 
     tk.Label(
         frame,
@@ -418,10 +391,6 @@ def buat_dashboard(parent, daftar_pesanan=None,
         pady=8
     )
 
-    # ==========================================
-    # FUNGSI NAMA PELANGGAN
-    # ==========================================
-
     def ambil_nama_pelanggan(pesanan):
 
         pelanggan = pesanan.pelanggan
@@ -440,10 +409,6 @@ def buat_dashboard(parent, daftar_pesanan=None,
 
         return str(pelanggan)
 
-    # ==========================================
-    # DETEKSI PESANAN BARU
-    # ==========================================
-
     id_pesanan_sebelumnya = {
         str(p.id_pesanan)
         for p in daftar_pesanan
@@ -451,7 +416,6 @@ def buat_dashboard(parent, daftar_pesanan=None,
 
     def perbarui_dashboard():
 
-        # Memeriksa ID pesanan terbaru.
         id_sekarang = {
             str(p.id_pesanan)
             for p in daftar_pesanan
@@ -477,7 +441,6 @@ def buat_dashboard(parent, daftar_pesanan=None,
             id_sekarang
         )
 
-        # Menghitung jumlah pesanan.
         total_pesanan = len(daftar_pesanan)
 
         menunggu = sum(
@@ -490,14 +453,12 @@ def buat_dashboard(parent, daftar_pesanan=None,
             if p.status == "Selesai"
         )
 
-        # Menghitung pendapatan.
         pendapatan = sum(
             transaksi.get_total_bayar()
             for transaksi in daftar_transaksi
             if transaksi.get_status_pembayaran() == "Berhasil"
         )
 
-        # Memperbarui kartu.
         nilai_total.config(
             text=str(total_pesanan)
         )
@@ -514,7 +475,6 @@ def buat_dashboard(parent, daftar_pesanan=None,
             text=format_rupiah(pendapatan)
         )
 
-        # Memperbarui tabel pesanan.
         tabel_pesanan.delete(
             *tabel_pesanan.get_children()
         )
@@ -559,7 +519,6 @@ def buat_dashboard(parent, daftar_pesanan=None,
                 tags=(tag,)
             )
 
-        # Memperbarui tabel stok.
         tabel_stok.delete(
             *tabel_stok.get_children()
         )
@@ -603,10 +562,6 @@ def buat_dashboard(parent, daftar_pesanan=None,
             text="Diperbarui: " +
             datetime.now().strftime("%H:%M:%S")
         )
-
-    # ==========================================
-    # FUNGSI MENGUBAH STATUS
-    # ==========================================
 
     def ubah_status():
 
@@ -687,10 +642,6 @@ def buat_dashboard(parent, daftar_pesanan=None,
         padx=5
     )
 
-    # ==========================================
-    # PEMBARUAN OTOMATIS
-    # ==========================================
-
     def pembaruan_otomatis():
 
         if not frame.winfo_exists():
@@ -713,20 +664,14 @@ def buat_dashboard(parent, daftar_pesanan=None,
     return frame
 
 
-# ==================================================
-# PENGUJIAN DASHBOARD SECARA LANGSUNG
-# ==================================================
 
+# PENGUJIAN
 if __name__ == "__main__":
 
     from models.pesanan import Pesanan
     from models.menu_seblak import MenuSeblak
     from models.transaksi import Transaksi
     from models.bahan_baku import BahanBaku
-
-    # ------------------------------------------
-    # DATA PRODUK
-    # ------------------------------------------
 
     produk1 = MenuSeblak(
         "SBL-001",
@@ -741,10 +686,6 @@ if __name__ == "__main__":
         25000,
         3
     )
-
-    # ------------------------------------------
-    # DATA PESANAN
-    # ------------------------------------------
 
     pesanan1 = Pesanan(
         "PSN-001",
@@ -790,10 +731,6 @@ if __name__ == "__main__":
         pesanan3
     ]
 
-    # ------------------------------------------
-    # DATA TRANSAKSI
-    # ------------------------------------------
-
     transaksi1 = Transaksi(
         "TRX-001",
         pesanan3,
@@ -806,10 +743,6 @@ if __name__ == "__main__":
     daftar_transaksi = [
         transaksi1
     ]
-
-    # ------------------------------------------
-    # DATA STOK
-    # ------------------------------------------
 
     daftar_bahan_baku = [
 
@@ -842,10 +775,6 @@ if __name__ == "__main__":
 
     ]
 
-    # ------------------------------------------
-    # MEMBUKA DASHBOARD
-    # ------------------------------------------
-
     root = tk.Tk()
 
     root.title(
@@ -873,10 +802,7 @@ if __name__ == "__main__":
         expand=True
     )
 
-    # ------------------------------------------
-    # SIMULASI PESANAN BARU
-    # ------------------------------------------
-
+    #SIMULASI PESANAN BARU
     def simulasi_pesanan_baru():
 
         pesanan_baru = Pesanan(
