@@ -1,7 +1,7 @@
-
 import tkinter as tk
 from tkinter import ttk, messagebox
 from datetime import datetime
+from views.ml.ml_view import MLView
 
 
 def format_rupiah(angka):
@@ -38,7 +38,22 @@ def buat_dashboard(parent, daftar_pesanan=None,
         font=("Segoe UI", 9, "bold")
     )
 
-    frame = tk.Frame(parent, bg="#f1f5f9", padx=20, pady=20)
+    container = tk.Frame(parent, bg="#f1f5f9")
+    frame = tk.Frame(container, bg="#f1f5f9", padx=20, pady=20)
+    frame.pack(fill="both", expand=True)
+
+    ml_state = {"widget": None}
+
+    def kembali_ke_dashboard():
+        if ml_state["widget"] is not None:
+            ml_state["widget"].destroy()
+            ml_state["widget"] = None
+        frame.pack(fill="both", expand=True)
+
+    def buka_prediksi():
+        frame.pack_forget()
+        ml_state["widget"] = MLView(container, on_back=kembali_ke_dashboard)
+        ml_state["widget"].pack(fill="both", expand=True)
 
     frame.columnconfigure(0, weight=1)
     frame.rowconfigure(4, weight=1)
@@ -73,6 +88,20 @@ def buat_dashboard(parent, daftar_pesanan=None,
     )
     waktu_label.grid(row=0, column=1, sticky="e")
 
+    tk.Button(
+        header,
+        text="Prediksi & Food Waste",
+        font=("Segoe UI", 10, "bold"),
+        bg="#2563eb",
+        fg="white",
+        activebackground="#1d4ed8",
+        activeforeground="white",
+        relief="flat",
+        padx=14,
+        pady=6,
+        cursor="hand2",
+        command=buka_prediksi
+    ).grid(row=1, column=1, sticky="e", pady=(4, 0))
 
     notifikasi_var = tk.StringVar(
         value="Belum ada pesanan baru."
@@ -660,11 +689,9 @@ def buat_dashboard(parent, daftar_pesanan=None,
         pembaruan_otomatis
     )
 
-    return frame
+    return container
 
 
-
-# PENGUJIAN
 if __name__ == "__main__":
 
     from models.pesanan import Pesanan
@@ -801,7 +828,6 @@ if __name__ == "__main__":
         expand=True
     )
 
-    #SIMULASI PESANAN BARU
     def simulasi_pesanan_baru():
 
         pesanan_baru = Pesanan(
@@ -814,7 +840,6 @@ if __name__ == "__main__":
             2
         )
 
-        # Menggunakan list yang sama dengan dashboard.
         daftar_pesanan.append(
             pesanan_baru
         )
