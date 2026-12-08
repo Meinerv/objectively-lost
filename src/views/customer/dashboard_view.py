@@ -13,7 +13,7 @@ from views.components.theme import Colors, Fonts, Radius
 from . import (
     cart_view, checkout_view, customize_view, detail_view, favorite_view,
     history_view, home_view, loyalty_view, menu_view, orders_view, payment_view,
-    profile_view, review_view, struk_view, tracking_view,
+    profile_view, racik_view, review_view, struk_view, tracking_view,
 )
 
 # Halaman -> fungsi pembuat halaman: fungsi(parent, ctx, data) -> frame
@@ -22,6 +22,7 @@ HALAMAN = {
     "menu": menu_view.build,
     "detail": detail_view.build,
     "customize": customize_view.build,
+    "racik": racik_view.build,
     "cart": cart_view.build,
     "checkout": checkout_view.build,
     "payment": payment_view.build,
@@ -38,12 +39,12 @@ HALAMAN = {
 }
 
 # Halaman yang wajib membawa data (kalau kosong kembali ke Home).
-BUTUH_DATA = {"detail", "customize", "payment", "tracking", "struk", "review", "info"}
+BUTUH_DATA = {"detail", "customize", "racik", "payment", "tracking", "struk", "review", "info"}
 
 # Halaman -> tab navigasi bawah yang ditandai aktif.
 TAB_AKTIF = {
     "home": "home",
-    "menu": "menu", "detail": "menu", "customize": "menu",
+    "menu": "menu", "detail": "menu", "customize": "menu", "racik": "menu",
     "cart": "menu", "checkout": "menu",
     "orders": "orders", "history": "orders", "tracking": "orders",
     "struk": "orders", "review": "orders", "payment": "orders", "qr_kosong": "orders",
