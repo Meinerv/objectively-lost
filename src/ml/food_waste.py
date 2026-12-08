@@ -1,15 +1,14 @@
 class AnalisisLimbah:
     """Menganalisis potensi kelebihan stok bahan mudah basi & rekomendasi diskon."""
 
-    # Daftar bahan mudah basi beserta estimasi harga beli per satuan (Rp)
     HARGA_SATUAN_BAHAN = {
-        "Bakso": 1000,       # per butir
-        "Telur": 2000,       # per butir
-        "Otak Otak": 1500,   # per pcs
-        "Sosis": 2000,       # per pcs
-        "Dumpling": 2500,    # per pcs
-        "Ceker": 2000,       # per pcs
-        "Topping": 1500,     # rata-rata per pcs
+        "Bakso": 1000,
+        "Telur": 2000,
+        "Otak Otak": 1500,
+        "Sosis": 2000,
+        "Dumpling": 2500,
+        "Ceker": 2000,
+        "Topping": 1500,
     }
 
     def __init__(self, hasil_prediksi: dict):
@@ -26,16 +25,12 @@ class AnalisisLimbah:
         return kebutuhan_unit
 
     def deteksi_stok_berlebih(self, stok_dapur_saat_ini: dict) -> list:
-        """
-        Membandingkan stok bahan mudah basi di dapur dengan prediksi kebutuhan besok.
-        stok_dapur_saat_ini contoh: {"Bakso": 350, "Telur": 80, "Dumpling": 40}
-        """
+        """Membandingkan stok bahan mudah basi di dapur dengan prediksi kebutuhan besok."""
         kebutuhan_besok = self.hitung_kebutuhan_bahan()
         bahan_berlebih = []
 
         for bahan, stok_ada in stok_dapur_saat_ini.items():
             butuh = kebutuhan_besok.get(bahan, 0)
-            # Jika stok tersisa > 120% dari prediksi kebutuhan besok, tandai berlebih
             if stok_ada > butuh * 1.2:
                 selisih = stok_ada - butuh
                 bahan_berlebih.append({
@@ -47,13 +42,26 @@ class AnalisisLimbah:
         return bahan_berlebih
 
     def buat_peringatan_dan_diskon(self, stok_dapur_saat_ini: dict) -> list:
-        """Membuat peringatan limbah sekaligus rekomendasi persentase diskon."""
+        """Membuat peringatan limbah sekaligus rekomendasi persentase diskon bertingkat."""
         berlebih = self.deteksi_stok_berlebih(stok_dapur_saat_ini)
         self.daftar_peringatan = []
 
         for item in berlebih:
             rasio_lebih = item["kelebihan_unit"] / max(item["kebutuhan_besok"], 1)
-            diskon = 25 if rasio_lebih >= 0.5 else 15
+
+            if rasio_lebih >= 5.0:
+                diskon = 50
+            elif rasio_lebih >= 3.0:
+                diskon = 40
+            elif rasio_lebih >= 1.5:
+                diskon = 30
+            elif rasio_lebih >= 0.8:
+                diskon = 20
+            elif rasio_lebih >= 0.4:
+                diskon = 15
+            else:
+                diskon = 10
+
             self.daftar_peringatan.append({
                 "bahan": item["bahan"],
                 "pesan": (
@@ -64,27 +72,24 @@ class AnalisisLimbah:
             })
         return self.daftar_peringatan
 
+
 if __name__ == "__main__":
     import datetime
     from ml.prediction import PrediksiPenjualan
 
-    # 1. Ambil hasil prediksi penjualan besok
     prediktor = PrediksiPenjualan()
     hasil = prediktor.prediksi_esok_hari(datetime.date(2023, 3, 29))
 
-    # 2. Contoh sisa stok bahan mudah basi di dapur saat ini (dalam pcs/butir)
-    # Nantinya angka ini diambil otomatis dari database SQLite (tabel bahan_baku)
     stok_dapur_saat_ini = {
-        "Bakso": 450,      # sengaja dibuat berlebih agar memicu peringatan
-        "Telur": 15,       # aman
-        "Otak Otak": 30,   # berlebih
-        "Sosis": 10,       # aman
-        "Dumpling": 25,    # berlebih
-        "Ceker": 5,        # aman
-        "Topping": 120,    # berlebih
+        "Bakso": 450,
+        "Telur": 15,
+        "Otak Otak": 30,
+        "Sosis": 10,
+        "Dumpling": 25,
+        "Ceker": 5,
+        "Topping": 120,
     }
 
-    # 3. Jalankan analisis limbah & rekomendasi diskon
     analisis = AnalisisLimbah(hasil)
     peringatan = analisis.buat_peringatan_dan_diskon(stok_dapur_saat_ini)
 
