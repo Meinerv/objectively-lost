@@ -1,5 +1,6 @@
 import customtkinter as ctk
-from views.components.theme import Colors, Fonts, Radius
+from views.components.theme import Colors
+from views.customer.widgets import label, badge, small_button, segmented
 from controllers.forecast_controller import ForecastController
 from views.ml.forecast_view import ForecastView
 from views.ml.food_waste_view import FoodWasteView
@@ -14,55 +15,59 @@ class MLView(ctk.CTkFrame):
         self._bangun_ui()
 
     def _bangun_ui(self):
-        topbar = ctk.CTkFrame(self, fg_color="transparent")
-        topbar.pack(fill="x", padx=20, pady=(16, 4))
+        scroll = ctk.CTkScrollableFrame(self, fg_color="transparent")
+        scroll.pack(fill="both", expand=True)
 
+        inner = ctk.CTkFrame(scroll, fg_color="transparent")
+        inner.pack(fill="x", padx=16, pady=16)
+
+        # Header atas
+        top = ctk.CTkFrame(inner, fg_color="transparent")
+        top.pack(fill="x", pady=(0, 8))
         if self.on_back:
-            ctk.CTkButton(
-                topbar,
-                text="← Kembali",
-                width=96,
-                height=34,
-                corner_radius=Radius.MD,
-                fg_color=Colors.BG_SURFACE,
-                hover_color=Colors.PRIMARY_SOFT,
-                text_color=Colors.TEXT_DARK,
-                border_width=1,
-                border_color=Colors.BORDER_LIGHT,
-                font=Fonts.get(12),
-                cursor="hand2",
-                command=self.on_back,
-            ).pack(side="left", padx=(0, 12))
+            small_button(top, "Kembali", self.on_back, primary=False, width=76, height=28).pack(side="left")
+        else:
+            label(top, "Analisis Staf", 12, True, Colors.TEXT_MUTED).pack(side="left")
+        badge(top, "SEBLAKIN ML").pack(side="right")
 
-        self.tab_selector = ctk.CTkSegmentedButton(
-            topbar,
-            values=["Prediksi Penjualan", "Pencegahan Food Waste"],
+        line = ctk.CTkFrame(inner, fg_color="transparent")
+        line.pack(anchor="w")
+        label(line, "Smart ", 24, True).pack(side="left")
+        label(line, "Forecast,", 24, True, Colors.PRIMARY).pack(side="left")
+        label(inner, "Zero Food Waste!", 24, True).pack(anchor="w")
+
+        # 2 tab utama: Prediksi (tetap) & Food Waste (baru)
+        self.tab_selector = segmented(
+            inner,
+            ["Prediksi", "Food Waste"],
+            awal="Prediksi",
             command=self._ganti_tab,
-            height=36,
-            corner_radius=Radius.MD,
-            fg_color=Colors.BG_SURFACE,
-            selected_color=Colors.PRIMARY,
-            selected_hover_color=Colors.PRIMARY_HOVER,
-            unselected_color=Colors.BG_SURFACE,
-            unselected_hover_color=Colors.PRIMARY_SOFT,
-            text_color=Colors.TEXT_DARK,
-            font=ctk.CTkFont(size=13, weight="bold"),
         )
-        self.tab_selector.pack(side="left")
+        self.tab_selector.pack(fill="x", pady=(14, 4))
 
-        self.konten = ctk.CTkFrame(self, fg_color="transparent")
-        self.konten.pack(fill="both", expand=True)
+        self.konten = ctk.CTkFrame(inner, fg_color="transparent")
+        self.konten.pack(fill="x")
 
-        self.tab_selector.set("Prediksi Penjualan")
-        self._ganti_tab("Prediksi Penjualan")
+        self._ganti_tab("Prediksi")
 
     def _ganti_tab(self, pilihan):
         if self.halaman_aktif is not None:
             self.halaman_aktif.destroy()
 
-        if pilihan == "Prediksi Penjualan":
+        if pilihan == "Prediksi":
             self.halaman_aktif = ForecastView(self.konten, controller=self.controller)
         else:
             self.halaman_aktif = FoodWasteView(self.konten, controller=self.controller)
 
-        self.halaman_aktif.pack(fill="both", expand=True)
+        self.halaman_aktif.pack(fill="x")
+
+
+if __name__ == "__main__":
+    ctk.set_appearance_mode("Light")
+    root = ctk.CTk(fg_color=Colors.BG_CREAM)
+    root.title("Seblakin - ML Mobile")
+    root.geometry("410x760")
+    root.minsize(380, 680)
+    app = MLView(root)
+    app.pack(fill="both", expand=True)
+    root.mainloop()
