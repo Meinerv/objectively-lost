@@ -37,8 +37,11 @@ def build(parent, ctx, data=None):
         if detail:
             label(isi, detail, 11, False, Colors.TEXT_MUTED).pack(anchor="w")
         if item["level"] is not None:
-            label(isi, f"Topping: {topping}" if topping else "Tanpa topping tambahan",
-                  11, False, Colors.TEXT_MUTED, wrap=330).pack(anchor="w")
+            if ctx.menu.adalah_custom(produk):
+                teks_isi = f"Isian: {topping}"
+            else:
+                teks_isi = f"Topping: {topping}" if topping else "Tanpa topping tambahan"
+            label(isi, teks_isi, 11, False, Colors.TEXT_MUTED, wrap=330).pack(anchor="w")
         label(isi, f"{money(ctx.cart.harga_satuan(item))} / porsi", 11, False,
               Colors.TEXT_MUTED).pack(anchor="w")
 

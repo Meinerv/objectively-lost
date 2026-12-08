@@ -25,6 +25,12 @@ class MenuController:
     def level_pedas(self):
         return self.service.level_pedas()
 
+    def bahan_custom(self):
+        return self.service.bahan_custom()
+
+    def adalah_custom(self, produk):
+        return produk["id"] == self.service.ID_CUSTOM
+
     @staticmethod
     def butuh_kustomisasi(produk):
         """Hanya menu Seblak yang punya level pedas, kuah, dan topping."""
