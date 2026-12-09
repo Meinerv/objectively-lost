@@ -2,6 +2,7 @@ from tkinter import messagebox
 
 import customtkinter as ctk
 
+from views.components.icon_loader import muat_ikon
 from views.components.theme import Colors, Fonts
 from .widgets import (
     label, page_frame, back_header, title, section, card, muted, entry,
@@ -29,9 +30,10 @@ INFO = {
 }
 
 
-def _baris_menu(parent, teks, perintah):
+def _baris_menu(parent, teks, perintah, ikon=None):
     return ctk.CTkButton(
         parent, text=teks, anchor="w", height=46, corner_radius=14,
+        image=muat_ikon(ikon, 18, Colors.PRIMARY) if ikon else None, compound="left",
         fg_color=Colors.BG_SURFACE, hover_color=Colors.PRIMARY_SOFT,
         text_color=Colors.TEXT_DARK, border_width=1, border_color=Colors.BORDER_LIGHT,
         font=Fonts.get(13), cursor="hand2", command=perintah,
@@ -58,7 +60,7 @@ def build(parent, ctx, data=None):
     label(teks, nama, 16, True).pack(anchor="w")
     label(teks, c.email(), 12, False, Colors.TEXT_MUTED).pack(anchor="w")
 
-    section(inner, "Alamat")
+    section(inner, "Alamat", icon="location")
     alamat = entry(inner, "Alamat pengiriman")
     alamat.pack(fill="x", pady=(0, 4))
     alamat.insert(0, c.alamat())
@@ -71,20 +73,24 @@ def build(parent, ctx, data=None):
                  ).pack(anchor="e", pady=(2, 0))
 
     section(inner, "Aktivitas")
-    for teks_menu, halaman in [("Menu Favorit", "favorite"),
-                               ("Poin Loyalitas", "loyalty"),
-                               ("Riwayat Pesanan", "history")]:
-        _baris_menu(inner, teks_menu, lambda h=halaman: ctx.go(h)).pack(fill="x", pady=3)
+    for teks_menu, halaman, ikon in [("Menu Favorit", "favorite", "favorite"),
+                                     ("Poin Loyalitas", "loyalty", "loyalty"),
+                                     ("Riwayat Pesanan", "history", "history")]:
+        _baris_menu(inner, teks_menu, lambda h=halaman: ctx.go(h), ikon).pack(fill="x", pady=3)
 
     section(inner, "Bantuan")
     for nama_menu in INFO:
-        _baris_menu(inner, nama_menu, lambda x=nama_menu: ctx.go("info", x)).pack(fill="x", pady=3)
+        ikon = "help" if nama_menu == "Pusat Bantuan" else "info"
+        _baris_menu(inner, nama_menu, lambda x=nama_menu: ctx.go("info", x), ikon
+                    ).pack(fill="x", pady=3)
 
     def konfirmasi_logout():
         if messagebox.askyesno("Logout", "Yakin ingin keluar dari akun?"):
             ctx.on_logout()
 
-    primary_button(inner, "Logout", konfirmasi_logout, 48).pack(fill="x", pady=(22, 5))
+    primary_button(inner, "Logout", konfirmasi_logout, 48,
+                   image=muat_ikon("logout", 18, Colors.TEXT_ON_PRIMARY), compound="left"
+                   ).pack(fill="x", pady=(22, 5))
     return frame
 
 
