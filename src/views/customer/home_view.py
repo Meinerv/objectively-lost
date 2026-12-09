@@ -3,6 +3,7 @@ import customtkinter as ctk
 from views.components.theme import Colors, Fonts, Radius
 from .widgets import label, badge, card, muted, section, small_button, money, status_badge
 from .catalog_view import render_catalog
+from views.components.icon_loader import muat_ikon
 
 
 def build(parent, ctx, data=None):
@@ -38,7 +39,7 @@ def _mode_pesanan(parent, ctx):
     wrap.pack(fill="x", pady=(16, 0))
     wrap.body.columnconfigure((0, 1), weight=1, uniform="mode")
 
-    kartu, judul, sub = {}, {}, {}
+    kartu, judul, sub, ikon = {}, {}, {}, {}
     for kolom, (mode, teks, ket) in enumerate([
         ("Pickup", "Pickup", "Ambil di outlet"),
         ("Delivery", "Delivery", "Diantar ke lokasi"),
@@ -46,12 +47,18 @@ def _mode_pesanan(parent, ctx):
         k = ctk.CTkFrame(wrap.body, height=64, corner_radius=Radius.MD, border_width=1)
         k.grid(row=0, column=kolom, sticky="ew", padx=(0, 6) if kolom == 0 else (6, 0))
         k.pack_propagate(False)
+        ada_ikon = muat_ikon(mode.lower(), 22, Colors.TEXT_DARK) is not None
+        geser = 46 if ada_ikon else 14
         j = label(k, teks, 14, True)
-        j.place(x=14, y=21, anchor="w")
+        j.place(x=geser, y=21, anchor="w")
         s = label(k, ket, 11, False)
-        s.place(x=14, y=43, anchor="w")
-        kartu[mode], judul[mode], sub[mode] = k, j, s
-        for w in (k, j, s):
+        s.place(x=geser, y=43, anchor="w")
+        i = None
+        if ada_ikon:
+            i = ctk.CTkLabel(k, text="", width=22, height=22)
+            i.place(x=14, y=32, anchor="w")
+        kartu[mode], judul[mode], sub[mode], ikon[mode] = k, j, s, i
+        for w in (k, j, s) + ((i,) if i else ()):
             w.bind("<Button-1>", lambda _e, m=mode: pilih(m))
             w.configure(cursor="hand2")
 
@@ -65,6 +72,9 @@ def _mode_pesanan(parent, ctx):
                 text_color=Colors.TEXT_ON_PRIMARY if aktif else Colors.TEXT_DARK)
             sub[m].configure(
                 text_color=Colors.TEXT_ON_PRIMARY_SUB if aktif else Colors.TEXT_MUTED)
+            if ikon[m] is not None:
+                ikon[m].configure(image=muat_ikon(
+                    m.lower(), 22, Colors.TEXT_ON_PRIMARY if aktif else Colors.TEXT_DARK))
 
     pilih(ctx.tipe)
 
@@ -90,7 +100,7 @@ def _pesanan_aktif(parent, ctx):
 
 
 def _promo(parent, ctx):
-    section(parent, "Promo hari ini", "Masukkan kodenya saat checkout")
+    section(parent, "Promo hari ini", "Masukkan kodenya saat checkout", icon="promo")
     for promo in ctx.promo.daftar_promo():
         kartu = card(parent, padx=14, pady=12)
         kartu.pack(fill="x", pady=4)

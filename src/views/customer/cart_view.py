@@ -51,7 +51,7 @@ def build(parent, ctx, data=None):
                 saat_ubah=lambda n, i=index: (ctx.cart.ubah_jumlah(i, n), ctx.go("cart"))
                 ).pack(side="left")
         small_button(bawah, "Hapus", lambda i=index: (ctx.cart.hapus(i), ctx.go("cart")),
-                     width=64).pack(side="right")
+             width=84, icon="delete").pack(side="right")
         label(bawah, money(ctx.cart.subtotal(item)), 13, True, Colors.PRIMARY
               ).pack(side="right", padx=10)
 

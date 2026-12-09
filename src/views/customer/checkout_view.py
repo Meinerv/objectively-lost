@@ -25,7 +25,7 @@ def build(parent, ctx, data=None):
                      command=lambda _v: atur_alamat())
     tipe.pack(fill="x")
 
-    section(inner, "Alamat pengiriman")
+    section(inner, "Alamat pengiriman", icon="location")
     alamat = entry(inner, "Alamat lengkap")
     alamat.pack(fill="x")
     alamat.insert(0, ctx.customer.alamat())

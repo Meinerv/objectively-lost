@@ -4,7 +4,7 @@ from views.components.image_loader import muat_gambar
 from views.components.theme import Colors, Fonts
 from .widgets import (
     label, money, page_frame, back_header, badge, muted, section,
-    primary_button, small_button, Stepper,
+    primary_button, small_button, tampilkan_favorit, Stepper,
 )
 
 
@@ -20,11 +20,11 @@ def build(parent, ctx, produk):
     atas.pack(fill="x", pady=(2, 0))
     label(atas, produk["nama"], 20, True, wrap=240).pack(side="left")
 
-    favorit = small_button(atas, "", None, width=84)
+    favorit = small_button(atas, "", None, width=104)
     favorit.pack(side="right")
 
     def perbarui_favorit():
-        favorit.configure(text="Tersimpan" if ctx.customer.adalah_favorit(produk) else "Simpan")
+        tampilkan_favorit(favorit, ctx.customer.adalah_favorit(produk))
 
     def ubah_favorit():
         ctx.customer.toggle_favorit(produk)
