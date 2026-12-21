@@ -2,7 +2,7 @@
 # Gaya: bersih, tanpa gambar & ikon, hanya tipografi, warna, dan kartu.
 
 import customtkinter as ctk
-
+from views.components.icon_loader import muat_ikon
 from views.components.theme import Colors, Fonts, Radius
 
 
@@ -32,8 +32,15 @@ def muted(parent, text="", wrap=0, anchor="w"):
     return label(parent, text, 11, False, Colors.TEXT_MUTED, wrap=wrap, anchor=anchor)
 
 
-def section(parent, text, subtitle=None):
-    label(parent, text, 15, True, Colors.TEXT_DARK).pack(anchor="w", pady=(18, 2))
+def section(parent, text, subtitle=None, icon=None):
+    gambar = muat_ikon(icon, 18, Colors.PRIMARY) if icon else None
+    if gambar:
+        baris = ctk.CTkFrame(parent, fg_color="transparent")
+        baris.pack(anchor="w", pady=(18, 2))
+        ctk.CTkLabel(baris, text="", image=gambar).pack(side="left", padx=(0, 6))
+        label(baris, text, 15, True, Colors.TEXT_DARK).pack(side="left")
+    else:
+        label(parent, text, 15, True, Colors.TEXT_DARK).pack(anchor="w", pady=(18, 2))
     if subtitle:
         muted(parent, subtitle).pack(anchor="w", pady=(0, 6))
 
@@ -53,7 +60,8 @@ def page_frame(parent, padx=16, pady=16):
 
 def back_header(parent, text, on_back):
     ctk.CTkButton(
-        parent, text="Kembali", width=70, height=26, corner_radius=Radius.PILL,
+        parent, text="Kembali", width=88, height=26,
+        image=muat_ikon("back", 14, Colors.PRIMARY), compound="left", corner_radius=Radius.PILL,
         fg_color=Colors.PRIMARY_SOFT, hover_color=Colors.BG_HOVER,
         text_color=Colors.PRIMARY, font=Fonts.get(11, "bold"), cursor="hand2",
         command=on_back,
@@ -91,9 +99,11 @@ def outline_button(parent, text, command, height=44, **kw):
     )
 
 
-def small_button(parent, text, command, primary=False, width=84, height=32):
+def small_button(parent, text, command, primary=False, width=84, height=32, icon=None):
+    warna_teks = Colors.TEXT_ON_PRIMARY if primary else Colors.PRIMARY
     return ctk.CTkButton(
         parent, text=text, command=command, width=width, height=height,
+        image=muat_ikon(icon, 14, warna_teks) if icon else None, compound="left",
         corner_radius=Radius.PILL, cursor="hand2", font=Fonts.get(12, "bold"),
         fg_color=Colors.PRIMARY if primary else Colors.PRIMARY_SOFT,
         hover_color=Colors.PRIMARY_HOVER if primary else Colors.BG_HOVER,
@@ -122,6 +132,15 @@ def segmented(parent, values, awal=None, command=None):
     )
     seg.set(awal if awal in values else list(values)[0])
     return seg
+
+
+def tampilkan_favorit(tombol, aktif):
+    """Atur teks + ikon tombol favorit sesuai status tersimpan."""
+    tombol.configure(
+        text="Tersimpan" if aktif else "Simpan",
+        image=muat_ikon("heart_filled" if aktif else "heart", 14, Colors.PRIMARY),
+        compound="left",
+    )
 
 
 def badge(parent, text, color=Colors.PRIMARY, bg=Colors.PRIMARY_SOFT):

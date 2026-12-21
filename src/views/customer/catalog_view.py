@@ -2,7 +2,9 @@ import customtkinter as ctk
 
 from views.components.image_loader import muat_gambar
 from views.components.theme import Colors
-from .widgets import label, money, card, badge, small_button, muted, empty_state
+from .widgets import (
+    label, money, card, badge, small_button, muted, empty_state, tampilkan_favorit,
+)
 
 
 def render_catalog(parent, items, ctx, setelah_toggle=None):
@@ -34,15 +36,15 @@ def render_catalog(parent, items, ctx, setelah_toggle=None):
               wrap=140 if foto else 190).pack(anchor="w")
         label(info, money(item["harga"]), 13, True, Colors.PRIMARY).pack(anchor="w", pady=(4, 0))
 
-        small_button(aksi, "Pilih", lambda p=item: ctx.go("detail", p),
-                     primary=True, width=76).pack()
+        small_button(aksi, "Pilih", lambda p=item: ctx.go("detail", p), primary=True, width=98).pack()
 
         aktif = ctx.customer.adalah_favorit(item)
-        tombol = small_button(aksi, "Tersimpan" if aktif else "Simpan", None, width=76)
+        tombol = small_button(aksi, "", None, width=98)
+        tampilkan_favorit(tombol, aktif)
 
         def ubah(p=item, b=tombol):
             sekarang = ctx.customer.toggle_favorit(p)
-            b.configure(text="Tersimpan" if sekarang else "Simpan")
+            tampilkan_favorit(b, sekarang)
             if setelah_toggle:
                 setelah_toggle()
 

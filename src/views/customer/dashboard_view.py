@@ -8,6 +8,7 @@ from controllers.payment_controller import PaymentController
 from services.cart_service import CartService
 from services.customer_service import CustomerService
 from views.components.navbar import BottomNavBar
+from views.components.icon_loader import muat_ikon
 from views.components.theme import Colors, Fonts, Radius
 
 from . import (
@@ -88,13 +89,11 @@ class CustomerDashboard(ctk.CTkFrame):
         ctk.CTkLabel(self.header, text="seblakin.", text_color=Colors.PRIMARY,
                      font=Fonts.get(20, "bold")).pack(side="left", padx=(18, 0))
         self.tombol_keranjang = ctk.CTkButton(
-            self.header, text="Keranjang", width=110, height=32, corner_radius=Radius.PILL,
+            self.header, text="Keranjang", width=132, height=32, corner_radius=Radius.PILL,
+            image=muat_ikon("cart", 16, Colors.PRIMARY), compound="left",
             fg_color=Colors.PRIMARY_SOFT, hover_color=Colors.BG_HOVER,
             text_color=Colors.PRIMARY, font=Fonts.get(12, "bold"), cursor="hand2",
             command=lambda: self.go("cart"))
-        self.tombol_keranjang.pack(side="right", padx=16)
-        ctk.CTkFrame(self, height=1, fg_color=Colors.BORDER_LIGHT, corner_radius=0
-                     ).pack(fill="x", side="top")
 
         self.navbar = BottomNavBar(
             self, active_tab="home", width=410, height=72,
@@ -131,6 +130,10 @@ class CustomerDashboard(ctk.CTkFrame):
             child.destroy()
 
         view = HALAMAN[page](self.body, self, data)
+        if view is None:
+            raise RuntimeError(
+                f"Halaman '{page}' tidak mengembalikan frame. "
+                "Pastikan fungsi build() berakhir dengan 'return frame'.")
         view.pack(fill="x", anchor="n")
         try:
             self.body._parent_canvas.yview_moveto(0)

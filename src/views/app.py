@@ -25,8 +25,8 @@ class SeblakApp(ctk.CTk):
         self.configure(fg_color=Colors.BG_CREAM)
 
         # Controller, service, & state sesi aktif
-        self.auth_controller = AuthController()
         self.services = AppServices()
+        self.auth_controller = AuthController(auth_service=self.services.auth)
         self.current_user = None
 
         self._container = ctk.CTkFrame(self, fg_color=Colors.BG_CREAM, corner_radius=0)

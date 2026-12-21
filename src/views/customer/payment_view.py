@@ -9,6 +9,7 @@ from .widgets import (
     label, money, page_frame, title, section, card, muted, empty_state,
     primary_button, outline_button,
 )
+from views.components.icon_loader import muat_ikon
 
 PUTIH = "#FFFFFF"
 
@@ -68,7 +69,8 @@ def build(parent, ctx, nomor):
     if order["status"] == "Dibatalkan":
         muted(inner, "Pesanan ini sudah dibatalkan.").pack(pady=10)
     elif order["status_bayar"] == "Lunas":
-        label(inner, "Pembayaran sudah diterima.", 13, True, Colors.SUCCESS).pack(pady=10)
+        label(inner, " Pembayaran sudah diterima.", 13, True, Colors.SUCCESS,
+              image=muat_ikon("check", 16, Colors.SUCCESS), compound="left").pack(pady=10)
     elif ctx.payment.perlu_bayar_online(order):
         section(inner, "Scan QRIS", "Simulasi - tidak ada uang yang sebenarnya dipindahkan")
         kotak = ctk.CTkFrame(inner, fg_color=PUTIH, corner_radius=Radius.LG,
