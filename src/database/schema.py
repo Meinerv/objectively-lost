@@ -4,8 +4,8 @@ from database.connection import gas_post
 SHEET_SCHEMAS: Dict[str, List[str]] = {
     "pengguna": ["id_pengguna", "username", "password_hash", "role", "created_at"],
     "pelanggan": ["id_pelanggan", "nama", "email", "password_hash", "alamat", "created_at"],
-    "staf": ["id_staf", "id_pengguna", "nama", "jabatan"],
-    "produk": ["id_produk", "nama", "kategori", "harga", "gambar", "tersedia"],
+    "staf": ["id_staf", "nama", "email", "password_hash", "jabatan", "created_at"],
+    "produk": ["id_produk", "nama", "deskripsi", "harga", "kategori", "emoji", "gambar", "stok", "tersedia"],
     "menu_seblak": ["id_menu", "id_produk", "deskripsi", "level_pedas_maks", "tipe_kuah"],
     "topping": ["id_topping", "id_produk", "kategori_topping", "stok_tersedia"],
     "bahan_baku": ["id_bahan", "nama_bahan", "stok", "satuan", "stok_minimum", "harga_satuan"],

@@ -10,6 +10,7 @@ from services.payment_service import PaymentService
 from services.review_service import ReviewService
 from services.receipt_service import ReceiptService
 from database.repository import AppsScriptRepository
+from services.inventory_service import InventoryService
 
 # Repositori Entitas Spreadsheet
 pengguna_repo = AppsScriptRepository("pengguna", pk_column="id_pengguna")
@@ -38,12 +39,14 @@ class AppServices:
     """Kumpulan service yang dipakai bersama selama aplikasi berjalan."""
 
     def __init__(self):
-        self.auth = AuthService(pelanggan_repo=pelanggan_repo)
+        self.auth = AuthService(pelanggan_repo=pelanggan_repo, staf_repo=staf_repo)
+        self.inventory = InventoryService(produk_repo=produk_repo)
         self.menu = MenuService()
         self.order = OrderService(
             pesanan_repo=pesanan_repo,
             item_repo=item_pesanan_repo,
             transaksi_repo=transaksi_repo,
+            inventory_service=self.inventory,
         )
         self.favorite = FavoriteService()
         self.loyalty = LoyaltyService()

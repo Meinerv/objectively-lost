@@ -34,7 +34,7 @@ class MenuService:
             {"id": "SBL003", "nama": "Seblak Komplit", "deskripsi": "Seblak dengan kombinasi berbagai topping seperti sosis, bakso, dumpling, makaroni, dan kerupuk.", "harga": 18000, "kategori": "Seblak", "emoji": "🍲"},
             {"id": "SBL004", "nama": "Seblak Ceker", "deskripsi": "Seblak dengan ceker ayam empuk yang dimasak bersama kuah pedas gurih khas kencur.", "harga": 12000, "kategori": "Seblak", "emoji": "🍲"},
             {"id": "SBL005", "nama": "Seblak Sosis Bakso", "deskripsi": "Kombinasi sosis dan bakso dengan kerupuk serta kuah pedas gurih khas seblak.", "harga": 15000, "kategori": "Seblak", "emoji": "🍲"},
-            {"id": "SBL004", "nama": "Seblak Prasmanan", "deskripsi": "Mangkuk dasar kuah seblak. Pilih sendiri semua isiannya.", "harga": 5000, "kategori": "Seblak", "emoji": ""},
+            {"id": "SBL006", "nama": "Seblak Prasmanan", "deskripsi": "Mangkuk dasar kuah seblak. Pilih sendiri semua isiannya.", "harga": 5000, "kategori": "Seblak", "emoji": ""},
             {"id": "TOP001", "nama": "Crab Stick", "deskripsi": "Crab stick pilihan.", "harga": 3000, "kategori": "Topping", "emoji": "🦀"},
             {"id": "TOP002", "nama": "Telur", "deskripsi": "Telur ayam.", "harga": 3000, "kategori": "Topping", "emoji": "🥚"},
             {"id": "TOP003", "nama": "Bakso", "deskripsi": "Bakso sapi.", "harga": 2000, "kategori": "Topping", "emoji": "🥢"},
@@ -48,7 +48,7 @@ class MenuService:
             {"id": "ADD002", "nama": "Dimsum Mentai", "deskripsi": "Dimsum ayam dengan saus mentai.", "harga": 15000, "kategori": "Add Ons", "emoji": "🌭"},
             {"id": "DRK001", "nama": "Es Teh", "deskripsi": "Teh manis dingin.", "harga": 3000, "kategori": "Drinks", "emoji": "🧋"},
             {"id": "DRK002", "nama": "Es Jeruk", "deskripsi": "Es jeruk manis dingin.", "harga": 5000, "kategori": "Drinks", "emoji": "🧋"},
-            {"id": "DRK002", "nama": "Es Degan", "deskripsi": "Es degan menyegarkan.", "harga": 5000, "kategori": "Drinks", "emoji": ""},
+            {"id": "DRK003", "nama": "Es Degan", "deskripsi": "Es degan menyegarkan.", "harga": 5000, "kategori": "Drinks", "emoji": ""},
 
         ]
 
