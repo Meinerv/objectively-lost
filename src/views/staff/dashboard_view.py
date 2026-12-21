@@ -1,857 +1,749 @@
 import tkinter as tk
 from tkinter import ttk, messagebox
 from datetime import datetime
-from views.ml.ml_view import MLView
 
+
+# =========================================================
+# WARNA
+# =========================================================
+
+WARNA_BG = "#F4F6F9"
+WARNA_SIDEBAR = "#202B3C"
+WARNA_UTAMA = "#E85D3F"
+WARNA_KARTU = "#FFFFFF"
+WARNA_TEKS = "#263445"
+WARNA_ABU = "#7B8794"
+WARNA_HIJAU = "#218838"
+WARNA_KUNING = "#D99A16"
+WARNA_MERAH = "#D64545"
+
+
+# =========================================================
+# FUNGSI BANTU
+# =========================================================
 
 def format_rupiah(angka):
-    return f"Rp {angka:,.0f}".replace(",", ".")
-
-
-def buat_dashboard(parent, daftar_pesanan=None,
-                   daftar_transaksi=None, daftar_bahan_baku=None):
-
-    if daftar_pesanan is None:
-        daftar_pesanan = []
-
-    if daftar_transaksi is None:
-        daftar_transaksi = []
-
-    if daftar_bahan_baku is None:
-        daftar_bahan_baku = []
-
-    style = ttk.Style()
-
     try:
+        return "Rp {:,.0f}".format(float(angka)).replace(",", ".")
+    except (ValueError, TypeError):
+        return "Rp 0"
+
+
+def ambil_nama_pelanggan(pesanan):
+    pelanggan = getattr(pesanan, "pelanggan", None)
+
+    if pelanggan is None:
+        return "Tidak diketahui"
+
+    for atribut in ("nama", "nama_pelanggan"):
+        if hasattr(pelanggan, atribut):
+            return str(getattr(pelanggan, atribut))
+
+    if hasattr(pelanggan, "tampilkan_profil"):
+        try:
+            profil = pelanggan.tampilkan_profil()
+
+            if isinstance(profil, dict):
+                return profil.get(
+                    "Nama",
+                    profil.get("nama", "Tidak diketahui")
+                )
+        except Exception:
+            pass
+
+    return str(pelanggan)
+
+
+def ambil_waktu(pesanan):
+    waktu = getattr(pesanan, "tanggal_pesanan", None)
+
+    if isinstance(waktu, datetime):
+        return waktu.strftime("%d-%m-%Y %H:%M")
+
+    return str(waktu) if waktu else "-"
+
+
+# =========================================================
+# IMPORT HALAMAN MODULAR
+# =========================================================
+
+try:
+    from .order_view import OrderView
+    from .stock_view import StockView
+except ImportError:
+    from order_view import OrderView
+    from stock_view import StockView
+
+
+# =========================================================
+# DASHBOARD STAF
+# =========================================================
+
+class DashboardView(OrderView, StockView):
+
+    def __init__(
+        self,
+        root,
+        daftar_pesanan=None,
+        daftar_transaksi=None,
+        daftar_bahan=None
+    ):
+        self.root = root
+
+        # Data menggunakan list kosong jika belum tersedia.
+        self.daftar_pesanan = (
+            daftar_pesanan if daftar_pesanan is not None else []
+        )
+
+        self.daftar_transaksi = (
+            daftar_transaksi if daftar_transaksi is not None else []
+        )
+
+        self.daftar_bahan = (
+            daftar_bahan if daftar_bahan is not None else []
+        )
+
+        self.riwayat_stok = []
+        self.id_pesanan_terpilih = None
+
+        self.id_pesanan_sebelumnya = {
+            str(getattr(p, "id_pesanan", ""))
+            for p in self.daftar_pesanan
+        }
+
+        self.pembaruan_aktif = True
+        self.halaman_aktif = "Dashboard"
+
+        self.root.title("Seblakin - Dashboard Staf")
+        self.root.geometry("1250x780")
+        self.root.minsize(1050, 650)
+        self.root.configure(bg=WARNA_BG)
+
+        self.buat_style()
+        self.buat_tampilan()
+        self.perbarui_dashboard()
+
+        self.root.after(2000, self.pembaruan_otomatis)
+
+    # =====================================================
+    # STYLE
+    # =====================================================
+
+    def buat_style(self):
+        style = ttk.Style()
         style.theme_use("clam")
-    except tk.TclError:
-        pass
 
-    style.configure(
-        "Treeview",
-        rowheight=30,
-        font=("Segoe UI", 9)
-    )
+        style.configure(
+            "Treeview",
+            background="white",
+            foreground=WARNA_TEKS,
+            rowheight=32,
+            fieldbackground="white",
+            font=("Segoe UI", 9)
+        )
 
-    style.configure(
-        "Treeview.Heading",
-        font=("Segoe UI", 9, "bold")
-    )
+        style.configure(
+            "Treeview.Heading",
+            background="#E9EDF2",
+            foreground=WARNA_TEKS,
+            font=("Segoe UI", 9, "bold"),
+            padding=8
+        )
 
-    container = tk.Frame(parent, bg="#f1f5f9")
-    frame = tk.Frame(container, bg="#f1f5f9", padx=20, pady=20)
-    frame.pack(fill="both", expand=True)
+        style.map(
+            "Treeview",
+            background=[("selected", "#FCE5DF")],
+            foreground=[("selected", WARNA_TEKS)]
+        )
 
-    ml_state = {"widget": None}
+        style.configure(
+            "TCombobox",
+            padding=5
+        )
 
-    def kembali_ke_dashboard():
-        if ml_state["widget"] is not None:
-            ml_state["widget"].destroy()
-            ml_state["widget"] = None
-        frame.pack(fill="both", expand=True)
+    # =====================================================
+    # TAMPILAN UTAMA
+    # =====================================================
 
-    def buka_prediksi():
-        frame.pack_forget()
-        ml_state["widget"] = MLView(container, on_back=kembali_ke_dashboard)
-        ml_state["widget"].pack(fill="both", expand=True)
+    def buat_tampilan(self):
 
-    frame.columnconfigure(0, weight=1)
-    frame.rowconfigure(4, weight=1)
+        # SIDEBAR
 
-    header = tk.Frame(frame, bg="#f1f5f9")
-    header.grid(row=0, column=0, sticky="ew", pady=(0, 15))
+        self.sidebar = tk.Frame(
+            self.root,
+            bg=WARNA_SIDEBAR,
+            width=210
+        )
 
-    header.columnconfigure(0, weight=1)
+        self.sidebar.pack(
+            side="left",
+            fill="y"
+        )
 
-    tk.Label(
-        header,
-        text="Dashboard Staf",
-        font=("Segoe UI", 23, "bold"),
-        bg="#f1f5f9",
-        fg="#1e293b"
-    ).grid(row=0, column=0, sticky="w")
+        self.sidebar.pack_propagate(False)
 
-    tk.Label(
-        header,
-        text="Ringkasan aktivitas operasional",
-        font=("Segoe UI", 10),
-        bg="#f1f5f9",
-        fg="#64748b"
-    ).grid(row=1, column=0, sticky="w")
+        tk.Label(
+            self.sidebar,
+            text="SEBLAKIN",
+            font=("Segoe UI", 21, "bold"),
+            fg="white",
+            bg=WARNA_SIDEBAR
+        ).pack(pady=(30, 5))
 
-    waktu_label = tk.Label(
-        header,
-        text="",
-        font=("Segoe UI", 9),
-        bg="#f1f5f9",
-        fg="#64748b"
-    )
-    waktu_label.grid(row=0, column=1, sticky="e")
+        tk.Label(
+            self.sidebar,
+            text="STAFF DASHBOARD",
+            font=("Segoe UI", 9),
+            fg="#AAB5C3",
+            bg=WARNA_SIDEBAR
+        ).pack(pady=(0, 35))
 
-    tk.Button(
-        header,
-        text="Prediksi & Food Waste",
-        font=("Segoe UI", 10, "bold"),
-        bg="#2563eb",
-        fg="white",
-        activebackground="#1d4ed8",
-        activeforeground="white",
-        relief="flat",
-        padx=14,
-        pady=6,
-        cursor="hand2",
-        command=buka_prediksi
-    ).grid(row=1, column=1, sticky="e", pady=(4, 0))
+        self.tombol_menu = {}
 
-    notifikasi_var = tk.StringVar(
-        value="Belum ada pesanan baru."
-    )
+        self.buat_menu_sidebar("Dashboard", "▣")
+        self.buat_menu_sidebar("Pesanan", "▤")
+        self.buat_menu_sidebar("Persediaan", "▥")
 
-    notifikasi = tk.Label(
-        frame,
-        textvariable=notifikasi_var,
-        bg="#dbeafe",
-        fg="#1d4ed8",
-        font=("Segoe UI", 10, "bold"),
-        padx=12,
-        pady=10,
-        anchor="w"
-    )
+        tk.Frame(
+            self.sidebar,
+            bg="#435064",
+            height=1
+        ).pack(
+            fill="x",
+            padx=18,
+            pady=25
+        )
 
-    notifikasi.grid(
-        row=1,
-        column=0,
-        sticky="ew",
-        pady=(0, 15)
-    )
+        tk.Label(
+            self.sidebar,
+            text="Sistem Manajemen\nSeblak",
+            font=("Segoe UI", 9),
+            fg="#AAB5C3",
+            bg=WARNA_SIDEBAR,
+            justify="left"
+        ).pack(
+            anchor="w",
+            padx=22
+        )
 
-    kartu_frame = tk.Frame(frame, bg="#f1f5f9")
+        # KONTEN UTAMA
 
-    kartu_frame.grid(
-        row=2,
-        column=0,
-        sticky="ew",
-        pady=(0, 20)
-    )
+        self.konten = tk.Frame(
+            self.root,
+            bg=WARNA_BG
+        )
 
-    for i in range(4):
-        kartu_frame.columnconfigure(i, weight=1)
+        self.konten.pack(
+            side="left",
+            fill="both",
+            expand=True
+        )
 
-    def buat_kartu(kolom, judul, warna):
+        self.buat_header()
+
+        self.area_halaman = tk.Frame(
+            self.konten,
+            bg=WARNA_BG
+        )
+
+        self.area_halaman.pack(
+            fill="both",
+            expand=True,
+            padx=25,
+            pady=(5, 20)
+        )
+
+        # Menyimpan seluruh halaman.
+        self.semua_halaman = {}
+
+        self.buat_halaman_dashboard()
+        self.buat_halaman_pesanan()
+        self.buat_halaman_persediaan()
+
+        self.ganti_halaman("Dashboard")
+
+    # =====================================================
+    # MENU SIDEBAR
+    # =====================================================
+
+    def buat_menu_sidebar(self, nama, ikon):
+
+        tombol = tk.Button(
+            self.sidebar,
+            text=f"{ikon}  {nama}",
+            command=lambda: self.ganti_halaman(nama),
+            font=("Segoe UI", 10),
+            fg="#E7EBF0",
+            bg=WARNA_SIDEBAR,
+            activebackground="#34445A",
+            activeforeground="white",
+            anchor="w",
+            padx=22,
+            pady=13,
+            relief="flat",
+            cursor="hand2",
+            bd=0
+        )
+
+        tombol.pack(
+            fill="x",
+            pady=2
+        )
+
+        self.tombol_menu[nama] = tombol
+
+    def ganti_halaman(self, nama):
+
+        self.halaman_aktif = nama
+
+        for halaman in self.semua_halaman.values():
+            halaman.pack_forget()
+
+        halaman_dipilih = self.semua_halaman.get(nama)
+
+        if halaman_dipilih is None:
+            return
+
+        halaman_dipilih.pack(
+            fill="both",
+            expand=True
+        )
+
+        for nama_menu, tombol in self.tombol_menu.items():
+
+            if nama_menu == nama:
+                tombol.config(
+                    bg=WARNA_UTAMA,
+                    fg="white"
+                )
+            else:
+                tombol.config(
+                    bg=WARNA_SIDEBAR,
+                    fg="#E7EBF0"
+                )
+
+        self.label_judul.config(text=nama)
+
+        if nama == "Persediaan":
+            self.tampilkan_stok()
+
+        elif nama == "Pesanan":
+            self.tampilkan_pesanan()
+
+    # =====================================================
+    # HEADER
+    # =====================================================
+
+    def buat_header(self):
+
+        header = tk.Frame(
+            self.konten,
+            bg=WARNA_BG
+        )
+
+        header.pack(
+            fill="x",
+            padx=25,
+            pady=(22, 12)
+        )
+
+        bagian_kiri = tk.Frame(
+            header,
+            bg=WARNA_BG
+        )
+
+        bagian_kiri.pack(side="left")
+
+        self.label_judul = tk.Label(
+            bagian_kiri,
+            text="Dashboard",
+            font=("Segoe UI", 22, "bold"),
+            fg=WARNA_TEKS,
+            bg=WARNA_BG
+        )
+
+        self.label_judul.pack(anchor="w")
+
+        tk.Label(
+            bagian_kiri,
+            text="Pantau aktivitas dan operasional Seblakin",
+            font=("Segoe UI", 9),
+            fg=WARNA_ABU,
+            bg=WARNA_BG
+        ).pack(
+            anchor="w",
+            pady=(3, 0)
+        )
+
+        bagian_kanan = tk.Frame(
+            header,
+            bg=WARNA_BG
+        )
+
+        bagian_kanan.pack(side="right")
+
+        self.label_waktu = tk.Label(
+            bagian_kanan,
+            text="",
+            font=("Segoe UI", 9),
+            fg=WARNA_ABU,
+            bg=WARNA_BG
+        )
+
+        self.label_waktu.pack(pady=(0, 7))
+
+        tk.Button(
+            bagian_kanan,
+            text="⟳  Perbarui Data",
+            command=self.perbarui_dashboard,
+            bg=WARNA_UTAMA,
+            fg="white",
+            activebackground="#CE4C32",
+            activeforeground="white",
+            relief="flat",
+            cursor="hand2",
+            font=("Segoe UI", 9, "bold"),
+            padx=13,
+            pady=8
+        ).pack(anchor="e")
+
+    # =====================================================
+    # HALAMAN DASHBOARD
+    # =====================================================
+
+    def buat_halaman_dashboard(self):
+
+        halaman = tk.Frame(
+            self.area_halaman,
+            bg=WARNA_BG
+        )
+
+        self.semua_halaman["Dashboard"] = halaman
+
+        area_kartu = tk.Frame(
+            halaman,
+            bg=WARNA_BG
+        )
+
+        area_kartu.pack(
+            fill="x",
+            pady=10
+        )
+
+        self.nilai_total = self.buat_kartu(
+            area_kartu,
+            "TOTAL PESANAN",
+            "0",
+            "#3478C8"
+        )
+
+        self.nilai_menunggu = self.buat_kartu(
+            area_kartu,
+            "MENUNGGU KONFIRMASI",
+            "0",
+            WARNA_KUNING
+        )
+
+        self.nilai_selesai = self.buat_kartu(
+            area_kartu,
+            "PESANAN SELESAI",
+            "0",
+            WARNA_HIJAU
+        )
+
+        self.nilai_pendapatan = self.buat_kartu(
+            area_kartu,
+            "TOTAL PENDAPATAN",
+            "Rp 0",
+            WARNA_UTAMA
+        )
+
+        tk.Label(
+            halaman,
+            text="Ringkasan Operasional",
+            font=("Segoe UI", 14, "bold"),
+            fg=WARNA_TEKS,
+            bg=WARNA_BG
+        ).pack(
+            anchor="w",
+            pady=(25, 10)
+        )
+
+        ringkasan = tk.Frame(
+            halaman,
+            bg="white",
+            highlightbackground="#E3E7ED",
+            highlightthickness=1
+        )
+
+        ringkasan.pack(fill="x")
+
+        self.label_ringkasan_pesanan = tk.Label(
+            ringkasan,
+            text="Total pesanan: 0",
+            font=("Segoe UI", 11),
+            bg="white",
+            fg=WARNA_TEKS
+        )
+
+        self.label_ringkasan_pesanan.pack(
+            anchor="w",
+            padx=20,
+            pady=12
+        )
+
+        self.label_ringkasan_stok = tk.Label(
+            ringkasan,
+            text="Bahan menipis atau habis: 0",
+            font=("Segoe UI", 11),
+            bg="white",
+            fg=WARNA_TEKS
+        )
+
+        self.label_ringkasan_stok.pack(
+            anchor="w",
+            padx=20,
+            pady=12
+        )
+
+        tk.Label(
+            halaman,
+            text="Akses Cepat",
+            font=("Segoe UI", 14, "bold"),
+            fg=WARNA_TEKS,
+            bg=WARNA_BG
+        ).pack(
+            anchor="w",
+            pady=(25, 10)
+        )
+
+        area_tombol = tk.Frame(
+            halaman,
+            bg=WARNA_BG
+        )
+
+        area_tombol.pack(fill="x")
+
+        tk.Button(
+            area_tombol,
+            text="Kelola Pesanan",
+            command=lambda: self.ganti_halaman("Pesanan"),
+            bg="#3478C8",
+            fg="white",
+            relief="flat",
+            padx=20,
+            pady=12
+        ).pack(
+            side="left",
+            padx=(0, 10)
+        )
+
+        tk.Button(
+            area_tombol,
+            text="Kelola Persediaan",
+            command=lambda: self.ganti_halaman("Persediaan"),
+            bg=WARNA_UTAMA,
+            fg="white",
+            relief="flat",
+            padx=20,
+            pady=12
+        ).pack(side="left")
+
+    # =====================================================
+    # KARTU DASHBOARD
+    # =====================================================
+
+    def buat_kartu(self, parent, judul, nilai, warna):
 
         kartu = tk.Frame(
-            kartu_frame,
-            bg=warna,
-            padx=15,
-            pady=15
+            parent,
+            bg="white",
+            highlightbackground="#E3E7ED",
+            highlightthickness=1
         )
 
-        kartu.grid(
-            row=0,
-            column=kolom,
-            sticky="nsew",
-            padx=5
+        kartu.pack(
+            side="left",
+            fill="both",
+            expand=True,
+            padx=(0, 10),
+            ipady=12
         )
+
+        tk.Frame(
+            kartu,
+            bg=warna,
+            height=4
+        ).pack(fill="x")
 
         tk.Label(
             kartu,
             text=judul,
-            bg=warna,
-            fg="#e2e8f0",
-            font=("Segoe UI", 9)
-        ).pack(anchor="w")
+            font=("Segoe UI", 8, "bold"),
+            fg=WARNA_ABU,
+            bg="white"
+        ).pack(
+            anchor="w",
+            padx=15,
+            pady=(12, 5)
+        )
 
-        nilai = tk.Label(
+        label = tk.Label(
             kartu,
-            text="0",
-            bg=warna,
-            fg="white",
-            font=("Segoe UI", 20, "bold")
+            text=nilai,
+            font=("Segoe UI", 17, "bold"),
+            fg=WARNA_TEKS,
+            bg="white"
         )
 
-        nilai.pack(anchor="w", pady=(8, 0))
-
-        return nilai
-
-    nilai_total = buat_kartu(
-        0, "TOTAL PESANAN", "#2563eb"
-    )
-
-    nilai_menunggu = buat_kartu(
-        1, "MENUNGGU", "#d97706"
-    )
-
-    nilai_selesai = buat_kartu(
-        2, "SELESAI", "#16a34a"
-    )
-
-    nilai_pendapatan = buat_kartu(
-        3, "PENDAPATAN", "#7c3aed"
-    )
-
-    tk.Label(
-        frame,
-        text="Daftar Pesanan Terbaru",
-        bg="#f1f5f9",
-        fg="#1e293b",
-        font=("Segoe UI", 14, "bold")
-    ).grid(
-        row=3,
-        column=0,
-        sticky="w",
-        pady=(0, 8)
-    )
-
-    tabel_frame = tk.Frame(frame)
-
-    tabel_frame.grid(
-        row=4,
-        column=0,
-        sticky="nsew"
-    )
-
-    tabel_frame.columnconfigure(0, weight=1)
-    tabel_frame.rowconfigure(0, weight=1)
-
-    kolom_pesanan = (
-        "id",
-        "pelanggan",
-        "tanggal",
-        "total",
-        "status"
-    )
-
-    tabel_pesanan = ttk.Treeview(
-        tabel_frame,
-        columns=kolom_pesanan,
-        show="headings",
-        height=7
-    )
-
-    judul_kolom = {
-        "id": "ID Pesanan",
-        "pelanggan": "Pelanggan",
-        "tanggal": "Waktu Pesanan",
-        "total": "Total Harga",
-        "status": "Status"
-    }
-
-    for kolom, judul in judul_kolom.items():
-
-        tabel_pesanan.heading(
-            kolom,
-            text=judul
+        label.pack(
+            anchor="w",
+            padx=15
         )
 
-        tabel_pesanan.column(
-            kolom,
-            width=140,
-            anchor="center"
+        return label
+
+    # =====================================================
+    # PERHITUNGAN DASHBOARD
+    # =====================================================
+
+    def hitung_pendapatan(self):
+
+        total = 0
+
+        for transaksi in self.daftar_transaksi:
+            try:
+                status = transaksi.get_status_pembayaran()
+
+                if str(status).lower() == "berhasil":
+                    total += transaksi.get_total_bayar()
+
+            except (AttributeError, TypeError, ValueError):
+                continue
+
+        return total
+
+    def hitung_total_pesanan(self):
+        return len(self.daftar_pesanan)
+
+    def hitung_menunggu(self):
+
+        return sum(
+            1 for p in self.daftar_pesanan
+            if getattr(p, "status", "") == "Menunggu Konfirmasi"
         )
 
-    tabel_pesanan.column(
-        "pelanggan",
-        width=180
-    )
+    def hitung_selesai(self):
 
-    scrollbar = ttk.Scrollbar(
-        tabel_frame,
-        orient="vertical",
-        command=tabel_pesanan.yview
-    )
-
-    tabel_pesanan.configure(
-        yscrollcommand=scrollbar.set
-    )
-
-    tabel_pesanan.grid(
-        row=0,
-        column=0,
-        sticky="nsew"
-    )
-
-    scrollbar.grid(
-        row=0,
-        column=1,
-        sticky="ns"
-    )
-
-    tabel_pesanan.tag_configure(
-        "menunggu",
-        foreground="#d97706"
-    )
-
-    tabel_pesanan.tag_configure(
-        "proses",
-        foreground="#2563eb"
-    )
-
-    tabel_pesanan.tag_configure(
-        "selesai",
-        foreground="#16a34a"
-    )
-
-    tabel_pesanan.tag_configure(
-        "batal",
-        foreground="#dc2626"
-    )
-
-    kontrol_frame = tk.Frame(
-        frame,
-        bg="#f1f5f9"
-    )
-
-    kontrol_frame.grid(
-        row=5,
-        column=0,
-        sticky="ew",
-        pady=12
-    )
-
-    tk.Label(
-        kontrol_frame,
-        text="Ubah status pesanan:",
-        bg="#f1f5f9",
-        fg="#334155",
-        font=("Segoe UI", 9)
-    ).pack(side="left", padx=(0, 8))
-
-    status_var = tk.StringVar()
-
-    pilihan_status = ttk.Combobox(
-        kontrol_frame,
-        textvariable=status_var,
-        values=[
-            "Menunggu Konfirmasi",
-            "Diproses",
-            "Sedang Dimasak",
-            "Selesai",
-            "Dibatalkan"
-        ],
-        state="readonly",
-        width=23
-    )
-
-    pilihan_status.pack(
-        side="left",
-        padx=5
-    )
-
-    tk.Label(
-        frame,
-        text="Informasi Stok Bahan Baku",
-        bg="#f1f5f9",
-        fg="#1e293b",
-        font=("Segoe UI", 14, "bold")
-    ).grid(
-        row=6,
-        column=0,
-        sticky="w",
-        pady=(12, 8)
-    )
-
-    kolom_stok = (
-        "kode",
-        "nama",
-        "stok",
-        "satuan",
-        "minimum",
-        "status"
-    )
-
-    tabel_stok = ttk.Treeview(
-        frame,
-        columns=kolom_stok,
-        show="headings",
-        height=5
-    )
-
-    judul_stok = {
-        "kode": "Kode Bahan",
-        "nama": "Nama Bahan",
-        "stok": "Stok",
-        "satuan": "Satuan",
-        "minimum": "Stok Minimum",
-        "status": "Keterangan"
-    }
-
-    for kolom, judul in judul_stok.items():
-
-        tabel_stok.heading(
-            kolom,
-            text=judul
+        return sum(
+            1 for p in self.daftar_pesanan
+            if getattr(p, "status", "") == "Selesai"
         )
 
-        tabel_stok.column(
-            kolom,
-            width=130,
-            anchor="center"
+    def hitung_stok_menipis(self):
+
+        jumlah = 0
+
+        for bahan in self.daftar_bahan:
+            try:
+                stok = float(getattr(bahan, "stok", 0))
+                minimum = float(getattr(bahan, "stok_minimum", 0))
+
+                if stok < minimum or stok <= 0:
+                    jumlah += 1
+
+            except (ValueError, TypeError):
+                continue
+
+        return jumlah
+
+    # =====================================================
+    # MEMPERBARUI DASHBOARD
+    # =====================================================
+
+    def perbarui_dashboard(self):
+
+        self.nilai_total.config(
+            text=str(self.hitung_total_pesanan())
         )
 
-    tabel_stok.tag_configure(
-        "menipis",
-        foreground="#dc2626"
-    )
+        self.nilai_menunggu.config(
+            text=str(self.hitung_menunggu())
+        )
 
-    tabel_stok.tag_configure(
-        "aman",
-        foreground="#16a34a"
-    )
+        self.nilai_selesai.config(
+            text=str(self.hitung_selesai())
+        )
 
-    tabel_stok.grid(
-        row=7,
-        column=0,
-        sticky="ew"
-    )
+        self.nilai_pendapatan.config(
+            text=format_rupiah(self.hitung_pendapatan())
+        )
 
-    stok_info_var = tk.StringVar()
-
-    tk.Label(
-        frame,
-        textvariable=stok_info_var,
-        bg="#f1f5f9",
-        fg="#475569",
-        font=("Segoe UI", 9, "bold")
-    ).grid(
-        row=8,
-        column=0,
-        sticky="w",
-        pady=8
-    )
-
-    def ambil_nama_pelanggan(pesanan):
-
-        pelanggan = pesanan.pelanggan
-
-        if isinstance(pelanggan, str):
-            return pelanggan
-
-        if hasattr(pelanggan, "tampilkan_profil"):
-
-            profil = pelanggan.tampilkan_profil()
-
-            return profil.get(
-                "Nama",
-                "Pelanggan"
+        self.label_waktu.config(
+            text=(
+                "Terakhir diperbarui: "
+                + datetime.now().strftime("%d-%m-%Y %H:%M:%S")
             )
+        )
 
-        return str(pelanggan)
+        self.label_ringkasan_pesanan.config(
+            text=f"Total pesanan: {self.hitung_total_pesanan()}"
+        )
 
-    id_pesanan_sebelumnya = {
-        str(p.id_pesanan)
-        for p in daftar_pesanan
-    }
+        self.label_ringkasan_stok.config(
+            text=(
+                "Bahan menipis atau habis: "
+                f"{self.hitung_stok_menipis()}"
+            )
+        )
 
-    def perbarui_dashboard():
+        # Perbarui tabel jika halaman pesanan dan stok sudah dibuat.
+        if hasattr(self, "tabel_pesanan"):
+            self.tampilkan_pesanan()
+
+        if hasattr(self, "tabel_stok"):
+            self.tampilkan_stok()
+
+    # =====================================================
+    # PEMBARUAN OTOMATIS
+    # =====================================================
+
+    def pembaruan_otomatis(self):
+
+        if not self.pembaruan_aktif:
+            return
 
         id_sekarang = {
-            str(p.id_pesanan)
-            for p in daftar_pesanan
+            str(getattr(p, "id_pesanan", ""))
+            for p in self.daftar_pesanan
         }
 
-        pesanan_baru = (
-            id_sekarang - id_pesanan_sebelumnya
-        )
+        id_baru = id_sekarang - self.id_pesanan_sebelumnya
 
-        if pesanan_baru:
-
-            id_baru = ", ".join(
-                sorted(pesanan_baru)
+        if id_baru:
+            messagebox.showinfo(
+                "Pesanan Baru",
+                f"Ada {len(id_baru)} pesanan baru masuk!"
             )
 
-            notifikasi_var.set(
-                f"Pesanan baru masuk: {id_baru}"
-            )
+        self.id_pesanan_sebelumnya = id_sekarang
 
-            frame.bell()
+        self.perbarui_dashboard()
 
-        id_pesanan_sebelumnya.update(
-            id_sekarang
-        )
-
-        total_pesanan = len(daftar_pesanan)
-
-        menunggu = sum(
-            1 for p in daftar_pesanan
-            if p.status == "Menunggu Konfirmasi"
-        )
-
-        selesai = sum(
-            1 for p in daftar_pesanan
-            if p.status == "Selesai"
-        )
-
-        pendapatan = sum(
-            transaksi.get_total_bayar()
-            for transaksi in daftar_transaksi
-            if transaksi.get_status_pembayaran() == "Berhasil"
-        )
-
-        nilai_total.config(
-            text=str(total_pesanan)
-        )
-
-        nilai_menunggu.config(
-            text=str(menunggu)
-        )
-
-        nilai_selesai.config(
-            text=str(selesai)
-        )
-
-        nilai_pendapatan.config(
-            text=format_rupiah(pendapatan)
-        )
-
-        tabel_pesanan.delete(
-            *tabel_pesanan.get_children()
-        )
-
-        pesanan_urut = sorted(
-            daftar_pesanan,
-            key=lambda p: p.tanggal_pesanan,
-            reverse=True
-        )
-
-        for p in pesanan_urut:
-
-            if p.status == "Menunggu Konfirmasi":
-                tag = "menunggu"
-
-            elif p.status in (
-                "Diproses",
-                "Sedang Dimasak"
-            ):
-                tag = "proses"
-
-            elif p.status == "Selesai":
-                tag = "selesai"
-
-            else:
-                tag = "batal"
-
-            tabel_pesanan.insert(
-                "",
-                "end",
-                values=(
-                    p.id_pesanan,
-                    ambil_nama_pelanggan(p),
-                    p.tanggal_pesanan.strftime(
-                        "%d-%m-%Y %H:%M"
-                    ),
-                    format_rupiah(
-                        p.hitung_total()
-                    ),
-                    p.status
-                ),
-                tags=(tag,)
-            )
-
-        tabel_stok.delete(
-            *tabel_stok.get_children()
-        )
-
-        jumlah_menipis = 0
-
-        for bahan in daftar_bahan_baku:
-
-            info = bahan.tampilkan_info()
-
-            if bahan.cek_stok_minimum():
-
-                status = "Stok Menipis"
-                tag = "menipis"
-                jumlah_menipis += 1
-
-            else:
-
-                status = "Aman"
-                tag = "aman"
-
-            tabel_stok.insert(
-                "",
-                "end",
-                values=(
-                    info["Kode Bahan"],
-                    info["Nama Bahan"],
-                    bahan.cek_stok(),
-                    info["Satuan"],
-                    info["Stok Minimum"],
-                    status
-                ),
-                tags=(tag,)
-            )
-
-        stok_info_var.set(
-            f"{jumlah_menipis} bahan baku perlu diperiksa."
-        )
-
-        waktu_label.config(
-            text="Diperbarui: " +
-            datetime.now().strftime("%H:%M:%S")
-        )
-
-    def ubah_status():
-
-        pilihan = tabel_pesanan.selection()
-
-        if not pilihan:
-
-            messagebox.showwarning(
-                "Peringatan",
-                "Pilih pesanan terlebih dahulu."
-            )
-
-            return
-
-        status_baru = status_var.get()
-
-        if not status_baru:
-
-            messagebox.showwarning(
-                "Peringatan",
-                "Pilih status baru."
-            )
-
-            return
-
-        data = tabel_pesanan.item(
-            pilihan[0],
-            "values"
-        )
-
-        id_pesanan = data[0]
-
-        pesanan = next(
-            (
-                p for p in daftar_pesanan
-                if str(p.id_pesanan) == str(id_pesanan)
-            ),
-            None
-        )
-
-        if pesanan is None:
-            return
-
-        berhasil = pesanan.ubah_status(
-            status_baru
-        )
-
-        if berhasil:
-
-            perbarui_dashboard()
-
-            notifikasi_var.set(
-                f"Status {id_pesanan} berhasil diubah."
-            )
-
-        else:
-
-            messagebox.showwarning(
-                "Gagal",
-                "Status pesanan tidak dapat diubah."
-            )
-
-    ttk.Button(
-        kontrol_frame,
-        text="Simpan Status",
-        command=ubah_status
-    ).pack(
-        side="left",
-        padx=5
-    )
-
-    ttk.Button(
-        kontrol_frame,
-        text="Refresh",
-        command=perbarui_dashboard
-    ).pack(
-        side="left",
-        padx=5
-    )
-
-    def pembaruan_otomatis():
-
-        if not frame.winfo_exists():
-            return
-
-        perbarui_dashboard()
-
-        frame.after(
+        self.root.after(
             2000,
-            pembaruan_otomatis
+            self.pembaruan_otomatis
         )
 
-    perbarui_dashboard()
 
-    frame.after(
-        2000,
-        pembaruan_otomatis
-    )
-
-    return container
-
+# =========================================================
+# PENGUJIAN
+# =========================================================
 
 if __name__ == "__main__":
 
-    from models.pesanan import Pesanan
-    from models.menu_seblak import MenuSeblak
-    from models.transaksi import Transaksi
-    from models.bahan_baku import BahanBaku
-
-    produk1 = MenuSeblak(
-        "SBL-001",
-        "Seblak Original",
-        15000,
-        2
-    )
-
-    produk2 = MenuSeblak(
-        "SBL-002",
-        "Seblak Seafood",
-        25000,
-        3
-    )
-
-    pesanan1 = Pesanan(
-        "PSN-001",
-        "Andi"
-    )
-
-    pesanan1.tambah_item(
-        produk1,
-        2
-    )
-
-    pesanan2 = Pesanan(
-        "PSN-002",
-        "Budi"
-    )
-
-    pesanan2.tambah_item(
-        produk2,
-        1
-    )
-
-    pesanan2.ubah_status(
-        "Diproses"
-    )
-
-    pesanan3 = Pesanan(
-        "PSN-003",
-        "Citra"
-    )
-
-    pesanan3.tambah_item(
-        produk1,
-        1
-    )
-
-    pesanan3.ubah_status(
-        "Selesai"
-    )
-
-    daftar_pesanan = [
-        pesanan1,
-        pesanan2,
-        pesanan3
-    ]
-
-    transaksi1 = Transaksi(
-        "TRX-001",
-        pesanan3,
-        "Tunai"
-    )
-
-    transaksi1.proses_pembayaran()
-    transaksi1.konfirmasi_pembayaran()
-
-    daftar_transaksi = [
-        transaksi1
-    ]
-
-    daftar_bahan_baku = [
-
-        BahanBaku(
-            "BB-001",
-            "Kerupuk",
-            5,
-            "Kg",
-            10,
-            None
-        ),
-
-        BahanBaku(
-            "BB-002",
-            "Cabai",
-            20,
-            "Kg",
-            5,
-            None
-        ),
-
-        BahanBaku(
-            "BB-003",
-            "Makaroni",
-            3,
-            "Kg",
-            5,
-            None
-        )
-
-    ]
-
     root = tk.Tk()
 
-    root.title(
-        "Dashboard Staf - Seblakin"
-    )
-
-    root.geometry(
-        "1150x780"
-    )
-
-    root.minsize(
-        900,
-        650
-    )
-
-    dashboard = buat_dashboard(
-        root,
-        daftar_pesanan,
-        daftar_transaksi,
-        daftar_bahan_baku
-    )
-
-    dashboard.pack(
-        fill="both",
-        expand=True
-    )
-
-    def simulasi_pesanan_baru():
-
-        pesanan_baru = Pesanan(
-            "PSN-004",
-            "Dina"
-        )
-
-        pesanan_baru.tambah_item(
-            produk2,
-            2
-        )
-
-        daftar_pesanan.append(
-            pesanan_baru
-        )
-
-        print(
-            "Pesanan baru masuk:",
-            pesanan_baru.id_pesanan
-        )
-
-    root.after(
-        5000,
-        simulasi_pesanan_baru
-    )
+    aplikasi = DashboardView(root)
 
     root.mainloop()
