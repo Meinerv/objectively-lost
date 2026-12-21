@@ -20,6 +20,29 @@ def label(parent, text="", size=13, bold=False, color=Colors.TEXT_DARK,
     )
 
 
+def coret_label(parent, text="", size=11, color=Colors.TEXT_MUTED,
+                anchor="w", **kw):
+    """Label dengan garis coret (strikethrough) untuk harga asli sebelum diskon."""
+    font_dasar = Fonts.get(size, "normal")
+    if isinstance(font_dasar, ctk.CTkFont):
+        font_coret = ctk.CTkFont(
+            family=font_dasar.cget("family"),
+            size=font_dasar.cget("size"),
+            weight=font_dasar.cget("weight"),
+            overstrike=True,
+        )
+    elif isinstance(font_dasar, tuple) and len(font_dasar) >= 2:
+        font_coret = ctk.CTkFont(
+            family=font_dasar[0], size=font_dasar[1], overstrike=True
+        )
+    else:
+        font_coret = ctk.CTkFont(size=size, overstrike=True)
+    return ctk.CTkLabel(
+        parent, text=text, font=font_coret, text_color=color,
+        anchor=anchor, fg_color="transparent", **kw,
+    )
+
+
 def title(parent, text):
     return label(parent, text, 24, True, Colors.PRIMARY)
 

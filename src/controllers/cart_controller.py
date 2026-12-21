@@ -1,5 +1,6 @@
 # controllers/cart_controller.py
 
+
 class CartController:
     def __init__(self, cart_service):
         self.service = cart_service
@@ -19,11 +20,26 @@ class CartController:
     def harga_satuan(self, item):
         return self.service.harga_satuan(item)
 
+    def harga_satuan_asli(self, item):
+        return self.service.harga_satuan_asli(item)
+
     def subtotal(self, item):
         return self.service.subtotal_item(item)
 
+    def subtotal_asli(self, item):
+        return self.service.subtotal_item_asli(item)
+
+    def hemat_item(self, item):
+        return self.service.hemat_item(item)
+
     def total(self):
         return self.service.total()
+
+    def total_asli(self):
+        return self.service.total_asli()
+
+    def total_hemat(self):
+        return self.service.total_hemat()
 
     def jumlah_item(self):
         return self.service.jumlah_item()
