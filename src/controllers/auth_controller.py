@@ -1,71 +1,56 @@
-import re
-
 from models.pelanggan import Pelanggan
+from services.auth_service import AuthService
 
 
 class AuthController:
-    """Registrasi dan login pelanggan (disimpan di memori selama aplikasi berjalan)."""
+    """Menghubungkan autentikasi GUI ke AuthService (tersinkron ke Spreadsheet)."""
 
-    POLA_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
-    PASSWORD_MINIMAL = 6
-
-    def __init__(self, users: list[Pelanggan] | None = None):
-        self._users: list[Pelanggan] = list(users) if users else []
-        self._counter = len(self._users) + 1
+    def __init__(self, auth_service: AuthService | None = None):
+        self._auth_service = auth_service or AuthService()
         self._active_user: Pelanggan | None = None
 
     def register(self, email: str, nama: str, password: str) -> tuple[bool, str, Pelanggan | None]:
-        email_clean = email.strip().lower()
-        nama_clean = nama.strip()
+        email_clean = (email or "").strip().lower()
+        nama_clean = (nama or "").strip()
 
-        if not email_clean or not nama_clean or not password:
-            return False, "E-mail, nama, dan password wajib diisi.", None
-
-        if not self.POLA_EMAIL.match(email_clean):
-            return False, "Format e-mail tidak valid.", None
-
-        if len(password) < self.PASSWORD_MINIMAL:
-            return False, f"Password minimal {self.PASSWORD_MINIMAL} karakter.", None
-
-        for user in self._users:
-            if user.email.lower() == email_clean:
-                return False, "E-mail sudah terdaftar.", None
-
-        user_id = f"PLG{self._counter:03d}"
-        self._counter += 1
-
-        # Alamat dikosongkan dulu; pelanggan mengisinya dari halaman Profile.
-        new_user = Pelanggan(
-            id_pengguna=user_id,
+        sukses, pesan = self._auth_service.registrasi(
             nama=nama_clean,
             email=email_clean,
             password=password,
-            alamat="",
+            alamat="-",
         )
-        self._users.append(new_user)
+        if not sukses:
+            return False, pesan, None
+
+        new_user = self._auth_service._cari_by_email(email_clean)
         return True, f"Akun '{nama_clean}' berhasil dibuat.", new_user
 
     def login(self, identifier: str, password: str) -> tuple[bool, str, Pelanggan | None]:
-        key = identifier.strip()
+        key = (identifier or "").strip()
         if not key or not password:
             return False, "Username/e-mail dan password wajib diisi.", None
 
-        # Cocokkan berdasarkan e-mail atau nama
-        for user in self._users:
+        # 1. Coba login langsung via e-mail
+        user = self._auth_service.login(key, password)
+
+        # 2. Jika input berupa nama, cari e-mail pasangannya di daftar pelanggan
+        if user is None:
+            for kandidat in self._auth_service.daftar_pelanggan:
+                profil = kandidat.tampilkan_profil()
+                if profil.get("Nama", "").lower() == key.lower():
+                    user = self._auth_service.login(kandidat.email, password)
+                    break
+
+        if user is not None:
+            self._active_user = user
             profil = user.tampilkan_profil()
-            cocok_identitas = (
-                user.email.lower() == key.lower()
-                or profil.get("Nama", "").lower() == key.lower()
-            )
-            if cocok_identitas and user.login(user.email, password):
-                self._active_user = user
-                return True, f"Selamat datang, {profil.get('Nama', user.email)}!", user
+            return True, f"Selamat datang, {profil.get('Nama', user.email)}!", user
 
         return False, "Kredensial tidak valid.", None
 
     def logout(self) -> bool:
         if self._active_user is not None:
-            self._active_user.logout()
+            self._auth_service.logout(self._active_user)
             self._active_user = None
             return True
         return False

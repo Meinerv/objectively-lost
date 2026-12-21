@@ -47,7 +47,9 @@ class MenuService:
             {"id": "ADD001", "nama": "Udang Keju", "deskripsi": "Udang tepung dengan isian keju.", "harga": 10000, "kategori": "Add Ons", "emoji": "🧀"},
             {"id": "ADD002", "nama": "Dimsum Mentai", "deskripsi": "Dimsum ayam dengan saus mentai.", "harga": 15000, "kategori": "Add Ons", "emoji": "🌭"},
             {"id": "DRK001", "nama": "Es Teh", "deskripsi": "Teh manis dingin.", "harga": 3000, "kategori": "Drinks", "emoji": "🧋"},
-            {"id": "DRK002", "nama": "Es Jeruk", "deskripsi": "Ej jeruk manis dingin.", "harga": 5000, "kategori": "Drinks", "emoji": "🧋"},
+            {"id": "DRK002", "nama": "Es Jeruk", "deskripsi": "Es jeruk manis dingin.", "harga": 5000, "kategori": "Drinks", "emoji": "🧋"},
+            {"id": "DRK002", "nama": "Es Degan", "deskripsi": "Es degan menyegarkan.", "harga": 5000, "kategori": "Drinks", "emoji": ""},
+
         ]
 
     def daftar_kategori(self):
