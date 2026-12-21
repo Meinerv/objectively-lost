@@ -114,27 +114,27 @@ class OrderService:
         }
 
         # Simpan ke Google Spreadsheet
-        if self.pesanan_repo is not None:
-            self.pesanan_repo.insert({
-                "nomor": nomor_baru,
-                "id_pelanggan": id_pelanggan,
-                "waktu": waktu,
-                "status": status_awal,
-                "status_bayar": status_bayar,
-                "pembayaran": pembayaran,
-                "tipe": tipe,
-                "alamat": alamat,
-                "subtotal": ringkasan["subtotal"],
-                "kode_promo": ringkasan["kode_promo"] or "",
-                "diskon_promo": ringkasan["diskon_promo"],
-                "poin_dipakai": ringkasan["poin_dipakai"],
-                "potongan_poin": ringkasan["potongan_poin"],
-                "total": ringkasan["total"],
-                "poin_diperoleh": 0,
-                "catatan": catatan,
-                "items_json": json.dumps(items_copy, ensure_ascii=False),
-                "riwayat_status_json": json.dumps(riwayat_awal, ensure_ascii=False),
-            })
+        if self.item_repo is not None:
+            detail_rows = []
+            for it in items_copy:
+                produk = it.get("produk", {})
+                qty = int(it.get("jumlah", it.get("qty", 1)))
+                harga_produk = float(produk.get("harga_diskon", produk.get("harga", 0)))
+                harga_topping = sum(
+                    float(t.get("harga_diskon", t.get("harga", 0)))
+                    for t in (it.get("topping", []) or [])
+                )
+                sub = float(it.get("subtotal", (harga_produk + harga_topping) * qty))
+                detail_rows.append({
+                    "id_item": f"ITM-{uuid.uuid4().hex[:8].upper()}",
+                    "nomor_pesanan": nomor_baru,
+                    "id_produk": produk.get("id", produk.get("id_produk", "")),
+                    "nama_produk": produk.get("nama", ""),
+                    "jumlah": qty,
+                    "subtotal": sub,
+                })
+            if detail_rows:
+                self.item_repo.bulk_insert(detail_rows)
 
         if self.item_repo is not None:
             detail_rows = []

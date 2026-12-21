@@ -83,7 +83,7 @@ class FoodWasteView(ctk.CTkFrame):
         perlu_restock = [p for p in self.daftar_produk if p["perlu_restock"]]
         perlu_diskon = [
             p for p in self.daftar_produk
-            if p["diskon_persen"] > 0 or p["sudah_kadaluarsa"]
+            if p["diskon_persen"] > 0 and not p["sudah_kadaluarsa"]
         ]
         sudah_exp = [p for p in self.daftar_produk if p["sudah_kadaluarsa"]]
 

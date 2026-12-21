@@ -74,7 +74,29 @@ def build(parent, ctx, data=None):
     kartu = card(inner, pady=12)
     kartu.pack(fill="x")
     for item in ctx.cart.items():
-        kv_row(kartu.body, item["produk"]["nama"], f"x{item['jumlah']}")
+        produk = item["produk"]
+        qty = item["jumlah"]
+        kv_row(kartu.body, f"{produk['nama']} x{qty}", money(ctx.cart.subtotal(item)))
+        hemat = ctx.cart.hemat_item(item)
+        diskon_p = int(produk.get("diskon_persen", 0) or 0)
+        if diskon_p > 0:
+            label(
+                kartu.body,
+                f"Diskon -{diskon_p}%  (normal {money(ctx.cart.subtotal_asli(item))}, hemat {money(hemat)})",
+                10, True, Colors.SUCCESS, wrap=320,
+            ).pack(anchor="w", pady=(0, 3))
+        if item.get("topping"):
+            teks_top = ", ".join(
+                f"{t['nama']} (-{t['diskon_persen']}%)" if int(t.get("diskon_persen", 0) or 0) > 0
+                else t["nama"]
+                for t in item["topping"]
+            )
+            label(kartu.body, f"+ {teks_top}", 10, False, Colors.TEXT_MUTED, wrap=320
+                  ).pack(anchor="w")
+            if diskon_p == 0 and hemat > 0:
+                label(kartu.body, f"Hemat diskon topping {money(hemat)}",
+                      10, True, Colors.SUCCESS).pack(anchor="w", pady=(0, 3))
+
     divider(kartu.body)
     ringkasan_box = ctk.CTkFrame(kartu.body, fg_color="transparent")
     ringkasan_box.pack(fill="x")
@@ -96,6 +118,10 @@ def build(parent, ctx, data=None):
         for child in ringkasan_box.winfo_children():
             child.destroy()
 
+        if r.get("diskon_topping", 0) > 0:
+            kv_row(ringkasan_box, "Harga normal", money(r["subtotal_asli"]), color=Colors.TEXT_MUTED)
+            kv_row(ringkasan_box, "Diskon topping", f"-{money(r['diskon_topping'])}",
+                   color=Colors.SUCCESS)
         kv_row(ringkasan_box, "Subtotal", money(r["subtotal"]))
         if r["diskon_promo"]:
             kv_row(ringkasan_box, f"Promo {r['kode_promo']}", f"-{money(r['diskon_promo'])}",

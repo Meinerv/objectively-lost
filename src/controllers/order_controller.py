@@ -1,5 +1,12 @@
 # controllers/order_controller.py
 
+from ml.gudang_service import (
+    ambil_topping_diskon_tercache,
+    cache_diskon_tersedia,
+    lengkapi_satu_menu_diskon,
+)
+
+
 class OrderController:
     def __init__(self, order_service, cart_controller, customer_service,
                  promo_service, loyalty_service, payment_service,
@@ -24,6 +31,8 @@ class OrderController:
     # Checkout
     def hitung_ringkasan(self, kode_promo="", pakai_poin=False):
         subtotal = self.cart.total()
+        subtotal_asli = self.cart.total_asli()
+        diskon_topping = self.cart.total_hemat()
 
         promo_valid, diskon, pesan = self.promo_service.hitung(kode_promo, subtotal)
         sisa = subtotal - diskon
@@ -34,6 +43,8 @@ class OrderController:
         potongan = self.loyalty_service.nilai_rupiah(poin)
 
         return {
+            "subtotal_asli": subtotal_asli,
+            "diskon_topping": diskon_topping,
             "subtotal": subtotal,
             "kode_promo": kode_promo.strip().upper() if promo_valid else "",
             "promo_valid": promo_valid,
@@ -122,10 +133,61 @@ class OrderController:
         return True, "Pesanan dibatalkan."
 
     def reorder(self, order):
+        """Memasukkan ulang item ke keranjang dengan harga diskon segar terbaru (bukan diskon basi)."""
+        daftar_diskon = ambil_topping_diskon_tercache() if cache_diskon_tersedia() else []
+
         for item in order["items"]:
+            p_raw = dict(item["produk"])
+            harga_asli_p = int(float(p_raw.get("harga_asli", p_raw.get("harga", 0)) or 0))
+            p_raw["harga"] = harga_asli_p
+            p_raw["harga_asli"] = harga_asli_p
+            for k in ("harga_diskon", "diskon_persen", "hemat_rp", "sisa_hari", "stok_diskon"):
+                p_raw.pop(k, None)
+            p_baru = lengkapi_satu_menu_diskon(p_raw, daftar_diskon)
+
+            toppings_baru = []
+            for t in (item.get("topping") or []):
+                t_raw = dict(t)
+                qty_t = max(1, int(t_raw.get("qty", 1) or 1))
+                total_asli_t = int(float(t_raw.get("harga_asli", t_raw.get("harga", 0)) or 0))
+                unit_asli_t = int(round(total_asli_t / qty_t))
+                dasar = {
+                    "id": t_raw.get("id", ""),
+                    "nama": t_raw.get("nama_dasar", t_raw.get("nama", "")),
+                    "kategori": "Topping",
+                    "harga": unit_asli_t,
+                    "harga_asli": unit_asli_t,
+                }
+                hasil_t = lengkapi_satu_menu_diskon(dasar, daftar_diskon)
+                diskon_t = int(hasil_t.get("diskon_persen", 0) or 0)
+                if diskon_t > 0:
+                    toppings_baru.append({
+                        "id": hasil_t.get("id", ""),
+                        "nama": t_raw.get("nama", hasil_t["nama"]),
+                        "nama_dasar": hasil_t["nama"],
+                        "qty": qty_t,
+                        "harga": hasil_t["harga_diskon"] * qty_t,
+                        "harga_asli": unit_asli_t * qty_t,
+                        "harga_diskon": hasil_t["harga_diskon"] * qty_t,
+                        "diskon_persen": diskon_t,
+                        "hemat_rp": (unit_asli_t - hasil_t["harga_diskon"]) * qty_t,
+                        "sisa_hari": hasil_t["sisa_hari"],
+                    })
+                else:
+                    toppings_baru.append({
+                        "id": hasil_t.get("id", ""),
+                        "nama": t_raw.get("nama", hasil_t["nama"]),
+                        "nama_dasar": hasil_t["nama"],
+                        "qty": qty_t,
+                        "harga": unit_asli_t * qty_t,
+                        "harga_asli": unit_asli_t * qty_t,
+                        "harga_diskon": unit_asli_t * qty_t,
+                        "diskon_persen": 0,
+                        "hemat_rp": 0,
+                    })
+
             self.cart.tambah_menu(
-                item["produk"], item["jumlah"], item["level"],
-                item["topping"], item["jenis_kuah"]
+                p_baru, item["jumlah"], item["level"], toppings_baru, item["jenis_kuah"]
             )
 
     # Ulasan & struk
