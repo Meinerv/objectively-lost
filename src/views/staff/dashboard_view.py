@@ -1,11 +1,12 @@
+
 import tkinter as tk
 from tkinter import ttk, messagebox
 from datetime import datetime
 
-from models.bahan_baku import BahanBaku
-from models.pesanan import Pesanan
-from models.menu_seblak import MenuSeblak
-from models.transaksi import Transaksi
+
+# =========================================================
+# WARNA
+# =========================================================
 
 WARNA_BG = "#F4F6F9"
 WARNA_SIDEBAR = "#202B3C"
@@ -17,6 +18,10 @@ WARNA_HIJAU = "#218838"
 WARNA_KUNING = "#D99A16"
 WARNA_MERAH = "#D64545"
 
+
+# =========================================================
+# FUNGSI BANTU
+# =========================================================
 
 def format_rupiah(angka):
     try:
@@ -38,6 +43,7 @@ def ambil_nama_pelanggan(pesanan):
     if hasattr(pelanggan, "tampilkan_profil"):
         try:
             profil = pelanggan.tampilkan_profil()
+
             if isinstance(profil, dict):
                 return profil.get(
                     "Nama",
@@ -58,10 +64,21 @@ def ambil_waktu(pesanan):
     return str(waktu) if waktu else "-"
 
 
-# Import halaman
-from .order_view import OrderView
-from .stock_view import StockView
+# =========================================================
+# IMPORT HALAMAN MODULAR
+# =========================================================
 
+try:
+    from .order_view import OrderView
+    from .stock_view import StockView
+except ImportError:
+    from order_view import OrderView
+    from stock_view import StockView
+
+
+# =========================================================
+# DASHBOARD STAF
+# =========================================================
 
 class DashboardView(OrderView, StockView):
 
@@ -74,6 +91,7 @@ class DashboardView(OrderView, StockView):
     ):
         self.root = root
 
+        # Data menggunakan list kosong jika belum tersedia.
         self.daftar_pesanan = (
             daftar_pesanan if daftar_pesanan is not None else []
         )
@@ -108,7 +126,9 @@ class DashboardView(OrderView, StockView):
 
         self.root.after(2000, self.pembaruan_otomatis)
 
+    # =====================================================
     # STYLE
+    # =====================================================
 
     def buat_style(self):
         style = ttk.Style()
@@ -137,17 +157,30 @@ class DashboardView(OrderView, StockView):
             foreground=[("selected", WARNA_TEKS)]
         )
 
-        style.configure("TCombobox", padding=5)
+        style.configure(
+            "TCombobox",
+            padding=5
+        )
 
+    # =====================================================
     # TAMPILAN UTAMA
+    # =====================================================
 
     def buat_tampilan(self):
+
+        # SIDEBAR
+
         self.sidebar = tk.Frame(
             self.root,
             bg=WARNA_SIDEBAR,
             width=210
         )
-        self.sidebar.pack(side="left", fill="y")
+
+        self.sidebar.pack(
+            side="left",
+            fill="y"
+        )
+
         self.sidebar.pack_propagate(False)
 
         tk.Label(
@@ -176,7 +209,11 @@ class DashboardView(OrderView, StockView):
             self.sidebar,
             bg="#435064",
             height=1
-        ).pack(fill="x", padx=18, pady=25)
+        ).pack(
+            fill="x",
+            padx=18,
+            pady=25
+        )
 
         tk.Label(
             self.sidebar,
@@ -185,10 +222,23 @@ class DashboardView(OrderView, StockView):
             fg="#AAB5C3",
             bg=WARNA_SIDEBAR,
             justify="left"
-        ).pack(anchor="w", padx=22)
+        ).pack(
+            anchor="w",
+            padx=22
+        )
 
-        self.konten = tk.Frame(self.root, bg=WARNA_BG)
-        self.konten.pack(side="left", fill="both", expand=True)
+        # KONTEN UTAMA
+
+        self.konten = tk.Frame(
+            self.root,
+            bg=WARNA_BG
+        )
+
+        self.konten.pack(
+            side="left",
+            fill="both",
+            expand=True
+        )
 
         self.buat_header()
 
@@ -196,6 +246,7 @@ class DashboardView(OrderView, StockView):
             self.konten,
             bg=WARNA_BG
         )
+
         self.area_halaman.pack(
             fill="both",
             expand=True,
@@ -203,13 +254,21 @@ class DashboardView(OrderView, StockView):
             pady=(5, 20)
         )
 
+        # Menyimpan seluruh halaman.
+        self.semua_halaman = {}
+
         self.buat_halaman_dashboard()
         self.buat_halaman_pesanan()
         self.buat_halaman_persediaan()
 
         self.ganti_halaman("Dashboard")
 
+    # =====================================================
+    # MENU SIDEBAR
+    # =====================================================
+
     def buat_menu_sidebar(self, nama, ikon):
+
         tombol = tk.Button(
             self.sidebar,
             text=f"{ikon}  {nama}",
@@ -227,10 +286,15 @@ class DashboardView(OrderView, StockView):
             bd=0
         )
 
-        tombol.pack(fill="x", pady=2)
+        tombol.pack(
+            fill="x",
+            pady=2
+        )
+
         self.tombol_menu[nama] = tombol
 
     def ganti_halaman(self, nama):
+
         self.halaman_aktif = nama
 
         for halaman in self.semua_halaman.values():
@@ -247,6 +311,7 @@ class DashboardView(OrderView, StockView):
         )
 
         for nama_menu, tombol in self.tombol_menu.items():
+
             if nama_menu == nama:
                 tombol.config(
                     bg=WARNA_UTAMA,
@@ -262,16 +327,32 @@ class DashboardView(OrderView, StockView):
 
         if nama == "Persediaan":
             self.tampilkan_stok()
+
         elif nama == "Pesanan":
             self.tampilkan_pesanan()
 
+    # =====================================================
     # HEADER
+    # =====================================================
 
     def buat_header(self):
-        header = tk.Frame(self.konten, bg=WARNA_BG)
-        header.pack(fill="x", padx=25, pady=(22, 12))
 
-        bagian_kiri = tk.Frame(header, bg=WARNA_BG)
+        header = tk.Frame(
+            self.konten,
+            bg=WARNA_BG
+        )
+
+        header.pack(
+            fill="x",
+            padx=25,
+            pady=(22, 12)
+        )
+
+        bagian_kiri = tk.Frame(
+            header,
+            bg=WARNA_BG
+        )
+
         bagian_kiri.pack(side="left")
 
         self.label_judul = tk.Label(
@@ -281,6 +362,7 @@ class DashboardView(OrderView, StockView):
             fg=WARNA_TEKS,
             bg=WARNA_BG
         )
+
         self.label_judul.pack(anchor="w")
 
         tk.Label(
@@ -289,9 +371,16 @@ class DashboardView(OrderView, StockView):
             font=("Segoe UI", 9),
             fg=WARNA_ABU,
             bg=WARNA_BG
-        ).pack(anchor="w", pady=(3, 0))
+        ).pack(
+            anchor="w",
+            pady=(3, 0)
+        )
 
-        bagian_kanan = tk.Frame(header, bg=WARNA_BG)
+        bagian_kanan = tk.Frame(
+            header,
+            bg=WARNA_BG
+        )
+
         bagian_kanan.pack(side="right")
 
         self.label_waktu = tk.Label(
@@ -301,6 +390,7 @@ class DashboardView(OrderView, StockView):
             fg=WARNA_ABU,
             bg=WARNA_BG
         )
+
         self.label_waktu.pack(pady=(0, 7))
 
         tk.Button(
@@ -318,33 +408,55 @@ class DashboardView(OrderView, StockView):
             pady=8
         ).pack(anchor="e")
 
+    # =====================================================
     # HALAMAN DASHBOARD
+    # =====================================================
 
     def buat_halaman_dashboard(self):
+
         halaman = tk.Frame(
             self.area_halaman,
             bg=WARNA_BG
         )
 
-        self.semua_halaman = {"Dashboard": halaman}
+        self.semua_halaman["Dashboard"] = halaman
 
-        area_kartu = tk.Frame(halaman, bg=WARNA_BG)
-        area_kartu.pack(fill="x", pady=10)
+        area_kartu = tk.Frame(
+            halaman,
+            bg=WARNA_BG
+        )
+
+        area_kartu.pack(
+            fill="x",
+            pady=10
+        )
 
         self.nilai_total = self.buat_kartu(
-            area_kartu, "TOTAL PESANAN", "0", "#3478C8"
+            area_kartu,
+            "TOTAL PESANAN",
+            "0",
+            "#3478C8"
         )
 
         self.nilai_menunggu = self.buat_kartu(
-            area_kartu, "MENUNGGU KONFIRMASI", "0", WARNA_KUNING
+            area_kartu,
+            "MENUNGGU KONFIRMASI",
+            "0",
+            WARNA_KUNING
         )
 
         self.nilai_selesai = self.buat_kartu(
-            area_kartu, "PESANAN SELESAI", "0", WARNA_HIJAU
+            area_kartu,
+            "PESANAN SELESAI",
+            "0",
+            WARNA_HIJAU
         )
 
         self.nilai_pendapatan = self.buat_kartu(
-            area_kartu, "TOTAL PENDAPATAN", "Rp 0", WARNA_UTAMA
+            area_kartu,
+            "TOTAL PENDAPATAN",
+            "Rp 0",
+            WARNA_UTAMA
         )
 
         tk.Label(
@@ -353,7 +465,10 @@ class DashboardView(OrderView, StockView):
             font=("Segoe UI", 14, "bold"),
             fg=WARNA_TEKS,
             bg=WARNA_BG
-        ).pack(anchor="w", pady=(25, 10))
+        ).pack(
+            anchor="w",
+            pady=(25, 10)
+        )
 
         ringkasan = tk.Frame(
             halaman,
@@ -361,6 +476,7 @@ class DashboardView(OrderView, StockView):
             highlightbackground="#E3E7ED",
             highlightthickness=1
         )
+
         ringkasan.pack(fill="x")
 
         self.label_ringkasan_pesanan = tk.Label(
@@ -370,6 +486,7 @@ class DashboardView(OrderView, StockView):
             bg="white",
             fg=WARNA_TEKS
         )
+
         self.label_ringkasan_pesanan.pack(
             anchor="w",
             padx=20,
@@ -378,11 +495,12 @@ class DashboardView(OrderView, StockView):
 
         self.label_ringkasan_stok = tk.Label(
             ringkasan,
-            text="Bahan menipis: 0",
+            text="Bahan menipis atau habis: 0",
             font=("Segoe UI", 11),
             bg="white",
             fg=WARNA_TEKS
         )
+
         self.label_ringkasan_stok.pack(
             anchor="w",
             padx=20,
@@ -395,9 +513,16 @@ class DashboardView(OrderView, StockView):
             font=("Segoe UI", 14, "bold"),
             fg=WARNA_TEKS,
             bg=WARNA_BG
-        ).pack(anchor="w", pady=(25, 10))
+        ).pack(
+            anchor="w",
+            pady=(25, 10)
+        )
 
-        area_tombol = tk.Frame(halaman, bg=WARNA_BG)
+        area_tombol = tk.Frame(
+            halaman,
+            bg=WARNA_BG
+        )
+
         area_tombol.pack(fill="x")
 
         tk.Button(
@@ -409,7 +534,10 @@ class DashboardView(OrderView, StockView):
             relief="flat",
             padx=20,
             pady=12
-        ).pack(side="left", padx=(0, 10))
+        ).pack(
+            side="left",
+            padx=(0, 10)
+        )
 
         tk.Button(
             area_tombol,
@@ -422,7 +550,12 @@ class DashboardView(OrderView, StockView):
             pady=12
         ).pack(side="left")
 
+    # =====================================================
+    # KARTU DASHBOARD
+    # =====================================================
+
     def buat_kartu(self, parent, judul, nilai, warna):
+
         kartu = tk.Frame(
             parent,
             bg="white",
@@ -450,7 +583,11 @@ class DashboardView(OrderView, StockView):
             font=("Segoe UI", 8, "bold"),
             fg=WARNA_ABU,
             bg="white"
-        ).pack(anchor="w", padx=15, pady=(12, 5))
+        ).pack(
+            anchor="w",
+            padx=15,
+            pady=(12, 5)
+        )
 
         label = tk.Label(
             kartu,
@@ -459,13 +596,20 @@ class DashboardView(OrderView, StockView):
             fg=WARNA_TEKS,
             bg="white"
         )
-        label.pack(anchor="w", padx=15)
+
+        label.pack(
+            anchor="w",
+            padx=15
+        )
 
         return label
 
+    # =====================================================
     # PERHITUNGAN DASHBOARD
- 
+    # =====================================================
+
     def hitung_pendapatan(self):
+
         total = 0
 
         for transaksi in self.daftar_transaksi:
@@ -484,18 +628,21 @@ class DashboardView(OrderView, StockView):
         return len(self.daftar_pesanan)
 
     def hitung_menunggu(self):
+
         return sum(
             1 for p in self.daftar_pesanan
             if getattr(p, "status", "") == "Menunggu Konfirmasi"
         )
 
     def hitung_selesai(self):
+
         return sum(
             1 for p in self.daftar_pesanan
             if getattr(p, "status", "") == "Selesai"
         )
 
     def hitung_stok_menipis(self):
+
         jumlah = 0
 
         for bahan in self.daftar_bahan:
@@ -511,9 +658,12 @@ class DashboardView(OrderView, StockView):
 
         return jumlah
 
+    # =====================================================
     # MEMPERBARUI DASHBOARD
+    # =====================================================
 
     def perbarui_dashboard(self):
+
         self.nilai_total.config(
             text=str(self.hitung_total_pesanan())
         )
@@ -531,8 +681,10 @@ class DashboardView(OrderView, StockView):
         )
 
         self.label_waktu.config(
-            text="Terakhir diperbarui: "
-            + datetime.now().strftime("%d-%m-%Y %H:%M:%S")
+            text=(
+                "Terakhir diperbarui: "
+                + datetime.now().strftime("%d-%m-%Y %H:%M:%S")
+            )
         )
 
         self.label_ringkasan_pesanan.config(
@@ -546,12 +698,19 @@ class DashboardView(OrderView, StockView):
             )
         )
 
-        self.tampilkan_pesanan()
-        self.tampilkan_stok()
+        # Perbarui tabel jika halaman pesanan dan stok sudah dibuat.
+        if hasattr(self, "tabel_pesanan"):
+            self.tampilkan_pesanan()
 
+        if hasattr(self, "tabel_stok"):
+            self.tampilkan_stok()
+
+    # =====================================================
     # PEMBARUAN OTOMATIS
+    # =====================================================
 
     def pembaruan_otomatis(self):
+
         if not self.pembaruan_aktif:
             return
 
@@ -563,8 +722,6 @@ class DashboardView(OrderView, StockView):
         id_baru = id_sekarang - self.id_pesanan_sebelumnya
 
         if id_baru:
-            from tkinter import messagebox
-
             messagebox.showinfo(
                 "Pesanan Baru",
                 f"Ada {len(id_baru)} pesanan baru masuk!"
@@ -579,9 +736,13 @@ class DashboardView(OrderView, StockView):
             self.pembaruan_otomatis
         )
 
-# MENJALANKAN DASHBOARD
+
+# =========================================================
+# PENGUJIAN
+# =========================================================
 
 if __name__ == "__main__":
+
     root = tk.Tk()
 
     aplikasi = DashboardView(root)
