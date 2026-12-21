@@ -5,17 +5,20 @@ import re
 from datetime import datetime
 from database.repository import AppsScriptRepository
 from models.pelanggan import Pelanggan
+from models.staf import Staf
 
 
 class AuthService:
-    """Registrasi dan login pelanggan tersinkron ke Google Spreadsheet."""
+    """Registrasi pelanggan dan login multi-role (Staf & Pelanggan) via Spreadsheet."""
 
     POLA_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
     PASSWORD_MINIMAL = 6
 
-    def __init__(self, pelanggan_repo=None):
+    def __init__(self, pelanggan_repo=None, staf_repo=None):
         self.repo = pelanggan_repo or AppsScriptRepository("pelanggan", pk_column="id_pelanggan")
+        self.staf_repo = staf_repo or AppsScriptRepository("staf", pk_column="id_staf")
         self.daftar_pelanggan = []
+        self.daftar_staf = []
         self._muat_dari_spreadsheet()
 
     @staticmethod
@@ -23,20 +26,17 @@ class AuthService:
         return (email or "").strip().lower()
 
     @staticmethod
-    def _ekstrak_kredensial(pelanggan_obj) -> str:
-        """Mengambil semua atribut password/hash/salt milik objek Pelanggan."""
+    def _ekstrak_kredensial(user_obj) -> str:
+        """Mengekstrak atribut password_hash privat milik Pengguna agar bisa disimpan ke Spreadsheet."""
         cred = {}
-        for k, v in vars(pelanggan_obj).items():
+        for k, v in vars(user_obj).items():
             if any(kata in k.lower() for kata in ("pass", "hash", "salt")):
-                if isinstance(v, bytes):
-                    cred[k] = {"__bytes__": v.hex()}
-                else:
-                    cred[k] = v
+                cred[k] = {"__bytes__": v.hex()} if isinstance(v, bytes) else v
         return json.dumps(cred, ensure_ascii=False)
 
     @staticmethod
-    def _pulihkan_kredensial(pelanggan_obj, stored_value: str) -> None:
-        """Memulihkan atribut password/hash/salt ke objek Pelanggan saat dimuat ulang."""
+    def _pulihkan_kredensial(user_obj, stored_value: str) -> None:
+        """Memulihkan atribut password_hash ke objek Staf/Pelanggan saat dimuat dari Spreadsheet."""
         if not stored_value:
             return
         try:
@@ -44,40 +44,60 @@ class AuthService:
                 cred = json.loads(stored_value)
                 for k, v in cred.items():
                     if isinstance(v, dict) and "__bytes__" in v:
-                        setattr(pelanggan_obj, k, bytes.fromhex(v["__bytes__"]))
+                        setattr(user_obj, k, bytes.fromhex(v["__bytes__"]))
                     else:
-                        setattr(pelanggan_obj, k, v)
+                        setattr(user_obj, k, v)
                 return
         except Exception:
             pass
 
-        # Fallback jika data lama berupa string biasa
-        for k in vars(pelanggan_obj):
+        for k in vars(user_obj):
             if any(kata in k.lower() for kata in ("pass", "hash")):
-                setattr(pelanggan_obj, k, stored_value)
+                setattr(user_obj, k, stored_value)
 
     def _muat_dari_spreadsheet(self):
-        if self.repo is None:
-            return
-        try:
-            rows = self.repo.get_all(force_refresh=True)
-            hasil = []
-            for r in rows:
-                id_plg = str(r.get("id_pelanggan", "")).strip()
-                nama = str(r.get("nama", "")).strip()
-                email = self._normalisasi_email(r.get("email", ""))
-                stored_pw = str(r.get("password_hash", ""))
-                alamat = str(r.get("alamat", "")).strip() or "-"
-                if not id_plg or not email:
-                    continue
+        # 1. Muat daftar akun staf dari tab 'staf'
+        if self.staf_repo is not None:
+            try:
+                staf_rows = self.staf_repo.get_all(force_refresh=True)
+                hasil_staf = []
+                for r in staf_rows:
+                    id_staf = str(r.get("id_staf", "")).strip()
+                    nama = str(r.get("nama", "")).strip()
+                    email = self._normalisasi_email(r.get("email", ""))
+                    stored_pw = str(r.get("password_hash", ""))
+                    jabatan = str(r.get("jabatan", "")).strip() or "Staf"
+                    if not id_staf or not email:
+                        continue
 
-                plg = Pelanggan(id_plg, nama, email, "placeholder123", alamat)
-                self._pulihkan_kredensial(plg, stored_pw)
-                hasil.append(plg)
-            self.daftar_pelanggan = hasil
-            print(f"[AuthService] Berhasil memuat {len(hasil)} akun pelanggan dari Spreadsheet.")
-        except Exception as exc:
-            print(f"[AuthService] Gagal memuat data pelanggan dari Spreadsheet: {exc}")
+                    id_pengguna = str(r.get("id_pengguna") or f"USR-{id_staf}").strip()
+                    staf_obj = Staf(id_pengguna, nama, email, "placeholder123", id_staf, jabatan)
+                    self._pulihkan_kredensial(staf_obj, stored_pw)
+                    hasil_staf.append(staf_obj)
+                self.daftar_staf = hasil_staf
+            except Exception as exc:
+                print(f"[AuthService] Gagal memuat data staf: {exc}")
+
+        # 2. Muat daftar akun pelanggan dari tab 'pelanggan'
+        if self.repo is not None:
+            try:
+                rows = self.repo.get_all(force_refresh=True)
+                hasil = []
+                for r in rows:
+                    id_plg = str(r.get("id_pelanggan", "")).strip()
+                    nama = str(r.get("nama", "")).strip()
+                    email = self._normalisasi_email(r.get("email", ""))
+                    stored_pw = str(r.get("password_hash", ""))
+                    alamat = str(r.get("alamat", "")).strip() or "-"
+                    if not id_plg or not email:
+                        continue
+
+                    plg = Pelanggan(id_plg, nama, email, "placeholder123", alamat)
+                    self._pulihkan_kredensial(plg, stored_pw)
+                    hasil.append(plg)
+                self.daftar_pelanggan = hasil
+            except Exception as exc:
+                print(f"[AuthService] Gagal memuat data pelanggan: {exc}")
 
     def registrasi(self, nama, email, password, alamat="-"):
         nama = (nama or "").strip()
@@ -93,7 +113,7 @@ class AuthService:
         if len(password) < self.PASSWORD_MINIMAL:
             return False, f"Password minimal {self.PASSWORD_MINIMAL} karakter."
 
-        if self._cari_by_email(email) is not None:
+        if self._cari_by_email(email) is not None or self._cari_staf_by_email(email) is not None:
             return False, "Email sudah terdaftar."
 
         id_baru = f"PLG{len(self.daftar_pelanggan) + 1:03d}"
@@ -117,10 +137,19 @@ class AuthService:
 
     def login(self, email, password):
         email_norm = self._normalisasi_email(email)
-        pelanggan = self._cari_by_email(email_norm)
 
-        if pelanggan is None and self.repo is not None:
+        # 1. Cek apakah akun Staf
+        staf = self._cari_staf_by_email(email_norm)
+        if staf is not None and staf.login(staf.email, password):
+            return staf
+
+        # 2. Cek apakah akun Pelanggan
+        pelanggan = self._cari_by_email(email_norm)
+        if pelanggan is None:
             self._muat_dari_spreadsheet()
+            staf = self._cari_staf_by_email(email_norm)
+            if staf is not None and staf.login(staf.email, password):
+                return staf
             pelanggan = self._cari_by_email(email_norm)
 
         if pelanggan is not None and pelanggan.login(pelanggan.email, password):
@@ -128,13 +157,19 @@ class AuthService:
 
         return None
 
-    def logout(self, pelanggan):
-        if pelanggan is None:
+    def logout(self, user):
+        if user is None:
             return False
-        return pelanggan.logout()
+        return user.logout()
 
     def _cari_by_email(self, email):
         for pelanggan in self.daftar_pelanggan:
             if pelanggan.email.lower() == email:
                 return pelanggan
+        return None
+
+    def _cari_staf_by_email(self, email):
+        for staf in self.daftar_staf:
+            if staf.email.lower() == email:
+                return staf
         return None

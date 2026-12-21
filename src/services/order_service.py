@@ -12,13 +12,15 @@ class OrderService:
     STATUS_URUT = [s for s in Pesanan.STATUS_PESANAN if s != "Dibatalkan"]
     STATUS_AKHIR = ("Selesai", "Dibatalkan")
 
-    def __init__(self, pesanan_repo=None, item_repo=None, transaksi_repo=None):
-        self.pesanan_repo = pesanan_repo
-        self.item_repo = item_repo
-        self.transaksi_repo = transaksi_repo
+    def __init__(self, pesanan_repo=None, item_repo=None, transaksi_repo=None, inventory_service=None):
+        self.pesanan_repo = pesanan_repo or AppsScriptRepository("pesanan", pk_column="nomor")
+        self.item_repo = item_repo or AppsScriptRepository("item_pesanan", pk_column="id_item")
+        self.transaksi_repo = transaksi_repo or AppsScriptRepository("transaksi", pk_column="id_transaksi")
+        self.inventory_service = inventory_service
         self.orders = []
         self.nomor_terakhir = 5000
         self._muat_dari_spreadsheet()
+        
 
     @staticmethod
     def _sekarang():
@@ -79,6 +81,12 @@ class OrderService:
                      pembayaran, status_bayar, catatan=""):
         if not items:
             raise ValueError("Keranjang masih kosong.")
+
+        # Cek ketersediaan bahan baku sebelum membuat pesanan
+        if self.inventory_service is not None:
+            cukup, pesan_stok = self.inventory_service.cek_ketersediaan(items)
+            if not cukup:
+                raise ValueError(pesan_stok)
 
         self.nomor_terakhir += 1
         waktu = self._sekarang()
@@ -162,6 +170,16 @@ class OrderService:
                 "status_bayar": status_bayar,
                 "waktu_bayar": waktu,
             })
+
+        # Potong stok bahan baku otomatis di Spreadsheet
+        if self.inventory_service is not None:
+            try:
+                menipis = self.inventory_service.potong_stok_pesanan(items_copy)
+                if menipis:
+                    nama_bahan = ", ".join(b["nama_bahan"] for b in menipis)
+                    print(f"[PERINGATAN STOK MENIPIS]: {nama_bahan}")
+            except Exception as exc:
+                print(f"[OrderService] Gagal memotong stok bahan baku: {exc}")   
 
         self.orders.insert(0, order)
         return order

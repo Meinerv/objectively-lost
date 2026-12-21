@@ -1,13 +1,14 @@
 from models.pelanggan import Pelanggan
+from models.staf import Staf
 from services.auth_service import AuthService
 
 
 class AuthController:
-    """Menghubungkan autentikasi GUI ke AuthService (tersinkron ke Spreadsheet)."""
+    """Menghubungkan autentikasi GUI ke AuthService (Staf & Pelanggan)."""
 
     def __init__(self, auth_service: AuthService | None = None):
         self._auth_service = auth_service or AuthService()
-        self._active_user: Pelanggan | None = None
+        self._active_user: Pelanggan | Staf | None = None
 
     def register(self, email: str, nama: str, password: str) -> tuple[bool, str, Pelanggan | None]:
         email_clean = (email or "").strip().lower()
@@ -25,17 +26,18 @@ class AuthController:
         new_user = self._auth_service._cari_by_email(email_clean)
         return True, f"Akun '{nama_clean}' berhasil dibuat.", new_user
 
-    def login(self, identifier: str, password: str) -> tuple[bool, str, Pelanggan | None]:
+    def login(self, identifier: str, password: str) -> tuple[bool, str, Pelanggan | Staf | None]:
         key = (identifier or "").strip()
         if not key or not password:
             return False, "Username/e-mail dan password wajib diisi.", None
 
-        # 1. Coba login langsung via e-mail
+        # 1. Coba login langsung via e-mail (otomatis cek Staf lalu Pelanggan)
         user = self._auth_service.login(key, password)
 
-        # 2. Jika input berupa nama, cari e-mail pasangannya di daftar pelanggan
+        # 2. Jika input berupa nama/username, cari e-mail pasangannya di Staf maupun Pelanggan
         if user is None:
-            for kandidat in self._auth_service.daftar_pelanggan:
+            semua_akun = [*self._auth_service.daftar_staf, *self._auth_service.daftar_pelanggan]
+            for kandidat in semua_akun:
                 profil = kandidat.tampilkan_profil()
                 if profil.get("Nama", "").lower() == key.lower():
                     user = self._auth_service.login(kandidat.email, password)
@@ -56,5 +58,5 @@ class AuthController:
         return False
 
     @property
-    def active_user(self) -> Pelanggan | None:
+    def active_user(self) -> Pelanggan | Staf | None:
         return self._active_user
