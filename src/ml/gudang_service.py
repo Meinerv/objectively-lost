@@ -69,6 +69,7 @@ class GudangService:
 
     # Notifikasi restock otomatis aktif jika stok lama <= 25% dari stok normal
     BATAS_RESTOCK_PERSEN = 0.25
+    BATAS_HARI_BADGE_BARU = 3
 
     def __init__(
         self,
@@ -149,7 +150,16 @@ class GudangService:
         perlu_restock = (persen_stok <= self.BATAS_RESTOCK_PERSEN) and (s_baru == 0)
 
         diskon, alasan_diskon = self.hitung_diskon_optimal(s_lama, sisa_hari)
+        sudah_kadaluarsa = (s_lama > 0) and (sisa_hari is not None) and (sisa_hari <= 0)
 
+        # Umur stok baru sejak tanggal beli (dalam hari)
+        umur_stok_baru = (hari_ini - beli_baru).days if beli_baru else None
+        tampilkan_badge_baru = (
+            s_baru > 0
+            and umur_stok_baru is not None
+            and umur_stok_baru <= self.BATAS_HARI_BADGE_BARU
+        )
+        
         return {
             "baris": baris,
             "nama": nama,
@@ -167,6 +177,9 @@ class GudangService:
             "tgl_exp_baru": str(exp_baru) if exp_baru else "",
             "diskon_persen": diskon,
             "alasan_diskon": alasan_diskon,
+            "sudah_kadaluarsa": sudah_kadaluarsa,
+            "umur_stok_baru": umur_stok_baru,
+            "tampilkan_badge_baru": tampilkan_badge_baru,
         }
 
     @staticmethod
@@ -269,6 +282,33 @@ class GudangService:
                 item["tgl_beli_baru"],
                 item["tgl_exp_baru"],
             ]
+
+        self._tulis_baris(item["baris"], nilai)
+        return terjadi_fifo
+
+    def buang_stok_kadaluarsa(self, item: dict) -> bool:
+        """
+        Membuang seluruh STOK LAMA yang sudah kadaluarsa.
+        - Jika ada antrean STOCK BARU, otomatis dipindahkan ke STOK LAMA (FIFO).
+        - Jika tidak ada STOCK BARU, stok lama diset 0 dan tanggal lama dikosongkan.
+        Mengembalikan True jika terjadi rotasi FIFO dari STOCK BARU.
+        """
+        if item["stok_lama"] <= 0 or not item.get("sudah_kadaluarsa", False):
+            return False
+
+        if item["stok_baru"] > 0:
+            nilai = [
+                item["stok_baru"],
+                item["tgl_beli_baru"],
+                item["tgl_exp_baru"],
+                "",
+                "",
+                "",
+            ]
+            terjadi_fifo = True
+        else:
+            nilai = [0, "", "", "", "", ""]
+            terjadi_fifo = False
 
         self._tulis_baris(item["baris"], nilai)
         return terjadi_fifo

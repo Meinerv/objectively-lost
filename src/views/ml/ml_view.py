@@ -1,6 +1,6 @@
 import customtkinter as ctk
 from views.components.theme import Colors
-from views.customer.widgets import label, badge, small_button, segmented
+from views.customer.widgets import label, badge, small_button, segmented, divider
 from controllers.forecast_controller import ForecastController
 from views.ml.forecast_view import ForecastView
 from views.ml.food_waste_view import FoodWasteView
@@ -19,34 +19,46 @@ class MLView(ctk.CTkFrame):
         scroll.pack(fill="both", expand=True)
 
         inner = ctk.CTkFrame(scroll, fg_color="transparent")
-        inner.pack(fill="x", padx=16, pady=16)
+        inner.pack(fill="both", expand=True, padx=28, pady=20)
 
-        # Header atas
-        top = ctk.CTkFrame(inner, fg_color="transparent")
-        top.pack(fill="x", pady=(0, 8))
+        # Header desktop: judul & badge di kiri, tab utama di kanan
+        header = ctk.CTkFrame(inner, fg_color="transparent")
+        header.pack(fill="x", pady=(0, 6))
+        header.columnconfigure(0, weight=1)
+        header.columnconfigure(1, weight=0, minsize=310)
+
+        kiri_header = ctk.CTkFrame(header, fg_color="transparent")
+        kiri_header.grid(row=0, column=0, sticky="w", padx=(0, 16))
+
+        meta = ctk.CTkFrame(kiri_header, fg_color="transparent")
+        meta.pack(anchor="w", pady=(0, 4))
         if self.on_back:
-            small_button(top, "Kembali", self.on_back, primary=False, width=76, height=28).pack(side="left")
+            small_button(meta, "Kembali", self.on_back, primary=False, width=82, height=28).pack(side="left")
         else:
-            label(top, "Analisis Staf", 12, True, Colors.TEXT_MUTED).pack(side="left")
-        badge(top, "SEBLAKIN ML").pack(side="right")
+            label(meta, "Analisis Staf", 12, True, Colors.TEXT_MUTED).pack(side="left")
+        badge(meta, "SEBLAKIN ML").pack(side="left", padx=(10, 0))
 
-        line = ctk.CTkFrame(inner, fg_color="transparent")
+        line = ctk.CTkFrame(kiri_header, fg_color="transparent")
         line.pack(anchor="w")
-        label(line, "Smart ", 24, True).pack(side="left")
-        label(line, "Forecast,", 24, True, Colors.PRIMARY).pack(side="left")
-        label(inner, "Zero Food Waste!", 24, True).pack(anchor="w")
+        label(line, "Smart ", 26, True).pack(side="left")
+        label(line, "Forecast, ", 26, True, Colors.PRIMARY).pack(side="left")
+        label(line, "Zero Food Waste!", 26, True).pack(side="left")
 
-        # 2 tab utama: Prediksi (tetap) & Food Waste (baru)
+        kanan_header = ctk.CTkFrame(header, fg_color="transparent")
+        kanan_header.grid(row=0, column=1, sticky="se")
+
         self.tab_selector = segmented(
-            inner,
+            kanan_header,
             ["Prediksi", "Food Waste"],
             awal="Prediksi",
             command=self._ganti_tab,
         )
-        self.tab_selector.pack(fill="x", pady=(14, 4))
+        self.tab_selector.pack(fill="x")
+
+        divider(inner, pady=10)
 
         self.konten = ctk.CTkFrame(inner, fg_color="transparent")
-        self.konten.pack(fill="x")
+        self.konten.pack(fill="both", expand=True)
 
         self._ganti_tab("Prediksi")
 
@@ -59,15 +71,15 @@ class MLView(ctk.CTkFrame):
         else:
             self.halaman_aktif = FoodWasteView(self.konten, controller=self.controller)
 
-        self.halaman_aktif.pack(fill="x")
+        self.halaman_aktif.pack(fill="both", expand=True)
 
 
 if __name__ == "__main__":
     ctk.set_appearance_mode("Light")
     root = ctk.CTk(fg_color=Colors.BG_CREAM)
-    root.title("Seblakin - ML Mobile")
-    root.geometry("410x760")
-    root.minsize(380, 680)
+    root.title("Seblakin - ML Desktop")
+    root.geometry("1220x780")
+    root.minsize(1000, 680)
     app = MLView(root)
     app.pack(fill="both", expand=True)
     root.mainloop()

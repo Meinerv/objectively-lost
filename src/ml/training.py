@@ -51,6 +51,9 @@ def latih_dan_simpan_model(
         "rasio_bahan": hitung_rasio_bahan(df),
         "pendapatan_terakhir": float(df["pendapatan_rp"].iloc[-1]),
         "ma_3_terakhir": float(df["pendapatan_rp"].iloc[-3:].mean()),
+        "riwayat_pendapatan_terakhir": [float(x) for x in df["pendapatan_rp"].iloc[-7:].tolist()],
+        "riwayat_pengeluaran_terakhir": [float(x) for x in df["total_pengeluaran_rp"].iloc[-7:].tolist()],
+        "fitur_model": list(FITUR_MODEL),
         "tanggal_terakhir": str(df["tanggal"].iloc[-1].date()),
         "evaluasi": {"mae_rp": round(mae, 0), "mape_persen": round(mape, 2)},
     }
