@@ -1,3 +1,4 @@
+import threading
 from tkinter import messagebox
 
 import customtkinter as ctk
@@ -34,6 +35,8 @@ def build(parent, ctx, nomor):
         empty_state(inner, "Pesanan tidak ditemukan.")
         return frame
 
+    status_awal = order["status"]
+
     heading(inner, f"Pesanan #{order['nomor']}").pack(anchor="w")
     muted(inner, f"{order['waktu']}  |  {order['tipe']}  |  {order['status_bayar']}"
           ).pack(anchor="w", pady=(0, 8))
@@ -41,15 +44,15 @@ def build(parent, ctx, nomor):
     # Linimasa status
     kotak = card(inner, pady=14)
     kotak.pack(fill="x")
-    if order["status"] == "Dibatalkan":
+    if status_awal == "Dibatalkan":
         label(kotak.body, "Pesanan dibatalkan", 14, True, Colors.DANGER).pack(anchor="w")
         label(kotak.body, order["riwayat_status"].get("Dibatalkan", ""), 12, False,
               Colors.TEXT_MUTED).pack(anchor="w")
     else:
         urutan = ctx.order.service.STATUS_URUT
-        posisi = urutan.index(order["status"])
+        posisi = urutan.index(status_awal) if status_awal in urutan else 0
         for i, status in enumerate(urutan):
-            selesai = i < posisi or order["status"] == "Selesai"
+            selesai = i < posisi or status_awal == "Selesai"
             aktif = i == posisi
             warna = Colors.SUCCESS if selesai else (Colors.PRIMARY if aktif else Colors.BORDER_LIGHT)
             row = ctk.CTkFrame(kotak.body, fg_color="transparent")
@@ -62,7 +65,7 @@ def build(parent, ctx, nomor):
             waktu = order["riwayat_status"].get(status)
             if waktu:
                 label(teks, waktu, 11, False, Colors.TEXT_MUTED).pack(anchor="w")
-        label(inner, KETERANGAN.get(order["status"], ""), 12, False, wrap=360
+        label(inner, KETERANGAN.get(status_awal, ""), 12, False, wrap=360
               ).pack(anchor="w", pady=10)
 
     # Isi pesanan
@@ -80,7 +83,7 @@ def build(parent, ctx, nomor):
               12, True, Colors.SUCCESS, wrap=360).pack(anchor="w")
 
     # Aksi
-    if order["status_bayar"] == "Belum Dibayar" and order["status"] != "Dibatalkan":
+    if order["status_bayar"] == "Belum Dibayar" and status_awal != "Dibatalkan":
         primary_button(inner, "Bayar Sekarang", lambda: ctx.go("payment", nomor), 48
                        ).pack(fill="x", pady=4)
 
@@ -95,21 +98,44 @@ def build(parent, ctx, nomor):
 
     outline_button(inner, "Lihat Struk", lambda: ctx.go("struk", nomor)).pack(fill="x", pady=4)
 
-    if order["status"] == "Selesai":
+    if status_awal == "Selesai":
         sudah = ctx.order.ulasan(nomor)
         primary_button(inner, "Lihat Ulasan" if sudah else "Beri Ulasan",
                        lambda: ctx.go("review", nomor), 48).pack(fill="x", pady=4)
 
-    berikutnya = ctx.order.status_berikutnya(nomor)
-    if berikutnya:
-        section(inner, "Mode demo")
-        muted(inner, "Belum ada aplikasi staf, jadi status bisa dimajukan manual untuk uji coba.",
-              wrap=360).pack(anchor="w")
+    # Sinkronisasi otomatis status dari Spreadsheet (tanpa Mode Demo)
+    if status_awal not in ("Selesai", "Dibatalkan"):
+        muted(inner, "Status diperbarui otomatis saat pesanan diproses dapur.",
+              wrap=360).pack(anchor="w", pady=(10, 0))
 
-        def maju():
-            ctx.order.majukan_status(nomor)
-            ctx.go("tracking", nomor)
+        def _cek_status_terbaru():
+            if not frame.winfo_exists() or getattr(ctx, "current_page", "") != "tracking":
+                return
 
-        outline_button(inner, f"Simulasi: lanjut ke \"{berikutnya}\"", maju, 46
-                       ).pack(fill="x", pady=8)
+            def _worker():
+                try:
+                    srv = ctx.order.service
+                    if hasattr(srv, "segarkan_dari_spreadsheet"):
+                        srv.segarkan_dari_spreadsheet()
+                    elif hasattr(srv, "_muat_dari_spreadsheet"):
+                        srv._muat_dari_spreadsheet()
+                except Exception as exc:
+                    print(f"[TrackingView] Gagal menyegarkan status: {exc}")
+
+                def _apply():
+                    if not frame.winfo_exists() or getattr(ctx, "current_page", "") != "tracking":
+                        return
+                    order_terbaru = ctx.order.cari(nomor)
+                    if order_terbaru and order_terbaru["status"] != status_awal:
+                        ctx.go("tracking", nomor)
+                    else:
+                        frame.after(4000, _cek_status_terbaru)
+
+                if frame.winfo_exists():
+                    frame.after(0, _apply)
+
+            threading.Thread(target=_worker, daemon=True).start()
+
+        frame.after(4000, _cek_status_terbaru)
+
     return frame

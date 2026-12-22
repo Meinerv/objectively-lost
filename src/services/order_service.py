@@ -218,13 +218,17 @@ class OrderService:
         order["status"] = status
         order["riwayat_status"][status] = self._sekarang()
 
-        if status == "Selesai" and order["status_bayar"] == "Bayar di Tempat":
-            order["status_bayar"] = "Lunas"
+        if status == "Selesai":
+            if order["status_bayar"] == "Bayar di Tempat":
+                order["status_bayar"] = "Lunas"
+            if int(order.get("poin_diperoleh") or 0) <= 0:
+                order["poin_diperoleh"] = int(float(order.get("total") or 0)) // 1000
 
         if self.pesanan_repo is not None:
             self.pesanan_repo.update(nomor, {
                 "status": order["status"],
                 "status_bayar": order["status_bayar"],
+                "poin_diperoleh": order["poin_diperoleh"],
                 "riwayat_status_json": json.dumps(order["riwayat_status"], ensure_ascii=False),
             })
         return True
@@ -265,3 +269,53 @@ class OrderService:
             order["poin_diperoleh"] = poin
             if self.pesanan_repo is not None:
                 self.pesanan_repo.update(nomor, {"poin_diperoleh": poin})
+
+    def segarkan_dari_spreadsheet(self) -> list:
+        """Memaksa ambil ulang status & poin pesanan terbaru dari tab 'pesanan' Spreadsheet."""
+        if getattr(self, "pesanan_repo", None) is None:
+            return getattr(self, "orders", [])
+
+        rows = self.pesanan_repo.get_all(force_refresh=True) or []
+        row_map = {}
+        for r in rows:
+            kode = str(r.get("id_pesanan") or r.get("nomor") or "").strip()
+            if kode:
+                row_map[kode] = r
+
+        waktu_sekarang = self._sekarang()
+        for order in getattr(self, "orders", []):
+            kode = str(order.get("nomor") or order.get("id_pesanan") or "").strip()
+            r = row_map.get(kode)
+            if not r:
+                continue
+
+            status_baru = str(r.get("status") or order.get("status") or "Menunggu Konfirmasi").strip()
+            if order.get("status") != status_baru:
+                order["status"] = status_baru
+                order.setdefault("riwayat_status", {}).setdefault(status_baru, waktu_sekarang)
+
+            if r.get("status_bayar"):
+                order["status_bayar"] = str(r["status_bayar"]).strip()
+
+            poin_sheet = int(float(r.get("poin_diperoleh") or 0))
+            if status_baru == "Selesai" and poin_sheet <= 0:
+                poin_sheet = int(float(order.get("total") or 0)) // 1000
+                if poin_sheet > 0:
+                    self.catat_poin(kode, poin_sheet)
+            if poin_sheet > 0:
+                order["poin_diperoleh"] = poin_sheet
+
+        return rows
+
+    def ambil_status_pesanan(self, id_pesanan: str) -> str | None:
+        """Mengambil status terkini satu pesanan langsung dari Google Spreadsheet."""
+        target = str(id_pesanan or "").strip()
+        if not target:
+            return None
+
+        rows = self.segarkan_dari_spreadsheet()
+        for r in rows:
+            kode = str(r.get("id_pesanan") or r.get("nomor") or "").strip()
+            if kode == target:
+                return str(r.get("status") or "Menunggu Konfirmasi").strip()
+        return None

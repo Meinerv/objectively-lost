@@ -8,7 +8,7 @@ APPS_SCRIPT_URL = os.getenv(
     "https://script.google.com/macros/s/AKfycby4GUiQV6r3m-xlgVZhvFvCRY5DUUh5EkzHlwQHJR-wFRU8nGqPzYm_Ovg6pPYwrRge/exec",
 )
 API_KEY = os.getenv("SEBLAKIN_GAS_KEY", "SEBLAKIN_SECRET_2026")
-DEFAULT_TIMEOUT = 20
+DEFAULT_TIMEOUT = 20    
 
 _session = requests.Session()
 

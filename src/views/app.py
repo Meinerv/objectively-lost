@@ -13,11 +13,17 @@ from views.login_view import LoginView
 from views.register_view import RegisterView
 from views.staff.dashboard_view import DashboardView
 
+try:
+    from views.ml.ml_view import MLView
+except Exception as _ml_err:
+    print(f"[SeblakApp] Modul MLView tidak dapat dimuat: {_ml_err}")
+    MLView = None
+
 
 # Ukuran viewport Mobile (Login, Register, Customer) & Desktop (Staff)
 MOBILE_WIDTH = 390
 MOBILE_HEIGHT = 800
-DESKTOP_WIDTH = 1250
+DESKTOP_WIDTH = 1280
 DESKTOP_HEIGHT = 780
 
 
@@ -35,32 +41,59 @@ class _ProdukItemAdapter:
 
 
 class _PesananAdapter:
-    def __init__(self, data: dict, order_service=None):
+    def __init__(self, data: dict, order_service=None, nama_pelanggan_map: dict | None = None):
         self._data = data
         self._order_service = order_service
         self.id_pesanan = str(data.get("nomor") or data.get("id_pesanan") or "-")
-        self.pelanggan = str(data.get("nama_pelanggan") or data.get("pelanggan") or "Pelanggan")
+
+        id_plg = str(data.get("id_pelanggan") or "").strip()
+        nama_dari_map = (nama_pelanggan_map or {}).get(id_plg)
+        self.pelanggan = str(
+            data.get("nama_pelanggan") or nama_dari_map or id_plg or "Pelanggan"
+        )
+
         self.status = str(data.get("status") or "Menunggu Konfirmasi")
+        self.tipe = str(data.get("tipe") or "Pickup")
+        self.status_bayar = str(data.get("status_bayar") or "-")
         self.jenis_kuah = str(data.get("jenis_kuah") or data.get("kuah") or "-")
         self.catatan = str(data.get("catatan") or "-")
         self._total = float(data.get("total") or data.get("total_harga") or 0)
 
-        tgl_raw = data.get("tanggal") or data.get("tanggal_pesanan")
+        tgl_raw = data.get("waktu") or data.get("tanggal") or data.get("tanggal_pesanan")
         if isinstance(tgl_raw, datetime):
             self.tanggal_pesanan = tgl_raw
         else:
             self.tanggal_pesanan = self._parse_tanggal(str(tgl_raw or ""))
 
         self.daftar_item = []
+        kuah_terdeteksi = []
         for it in data.get("items") or []:
             prod = it.get("produk") or {}
             nama_p = str(prod.get("nama") or it.get("nama_produk") or "Menu Seblak")
             harga_p = float(prod.get("harga") or it.get("harga_satuan") or 0)
             qty = int(it.get("jumlah") or it.get("qty") or 1)
+
+            ekstra = []
+            for top in it.get("topping") or []:
+                nama_top = top.get("nama") if isinstance(top, dict) else str(top)
+                if nama_top:
+                    ekstra.append(nama_top)
+            if it.get("level") is not None:
+                ekstra.append(f"Level {it['level']}")
+            if it.get("kuah"):
+                kuah_terdeteksi.append(str(it["kuah"]))
+
+            label_menu = f"{nama_p} (+ {', '.join(ekstra)})" if ekstra else nama_p
+            subtotal_item = float(it.get("subtotal") or (harga_p * qty))
+            harga_efektif = (subtotal_item / qty) if qty > 0 else harga_p
+
             self.daftar_item.append({
-                "produk": _ProdukItemAdapter(nama_p, harga_p),
+                "produk": _ProdukItemAdapter(label_menu, harga_efektif),
                 "jumlah": qty,
             })
+
+        if self.jenis_kuah == "-" and kuah_terdeteksi:
+            self.jenis_kuah = ", ".join(dict.fromkeys(kuah_terdeteksi))
 
     @staticmethod
     def _parse_tanggal(teks: str):
@@ -77,10 +110,13 @@ class _PesananAdapter:
     def ubah_status(self, status_baru: str) -> bool:
         self.status = status_baru
         self._data["status"] = status_baru
-        if self._order_service and getattr(self._order_service, "pesanan_repo", None):
+        if self._order_service:
             def _sync():
                 try:
-                    self._order_service.pesanan_repo.update(self.id_pesanan, {"status": status_baru})
+                    if hasattr(self._order_service, "ubah_status"):
+                        self._order_service.ubah_status(self.id_pesanan, status_baru)
+                    elif getattr(self._order_service, "pesanan_repo", None):
+                        self._order_service.pesanan_repo.update(self.id_pesanan, {"status": status_baru})
                 except Exception as exc:
                     print(f"[StaffDashboard] Gagal update status pesanan ke Spreadsheet: {exc}")
 
@@ -90,8 +126,13 @@ class _PesananAdapter:
 
 class _TransaksiAdapter:
     def __init__(self, data: dict):
-        self._status = str(data.get("status") or data.get("status_pembayaran") or "Berhasil")
-        self._total = float(data.get("total_bayar") or data.get("jumlah") or data.get("total") or 0)
+        status_raw = str(
+            data.get("status_bayar") or data.get("status") or data.get("status_pembayaran") or ""
+        ).strip().lower()
+        self._status = "Berhasil" if status_raw in ("lunas", "berhasil", "paid", "sukses") else status_raw
+        self._total = float(
+            data.get("jumlah_bayar") or data.get("total_bayar") or data.get("jumlah") or data.get("total") or 0
+        )
 
     def get_status_pembayaran(self) -> str:
         return self._status
@@ -102,45 +143,73 @@ class _TransaksiAdapter:
 
 class _StokProdukAdapter:
     def __init__(self, data: dict, inventory_service=None):
-        self.id_bahan = str(data.get("id_produk") or data.get("id_bahan") or "-")
-        self.id_produk = self.id_bahan
-        self.kode = self.id_bahan
-        self.nama = str(data.get("nama") or data.get("nama_bahan") or "-")
+        kode_val = str(data.get("id_produk") or data.get("kode_bahan") or data.get("id_bahan") or "-").strip()
+        self.id_bahan = kode_val
+        self.id_produk = kode_val
+        self.kode = kode_val
+        self.kode_bahan = kode_val
+        self.nama = str(data.get("nama") or data.get("nama_bahan") or "-").strip()
         self.nama_bahan = self.nama
-        self.kategori = str(data.get("kategori") or "-")
-        self.satuan = str(data.get("satuan") or "porsi")
+        self.kategori = str(data.get("kategori") or "-").strip()
+        self.harga = float(data.get("harga") or 0)
+        self.satuan = str(data.get("satuan") or "porsi").strip()
         self.stok = float(data.get("stok") or 0)
         self.stok_minimum = float(data.get("stok_minimum") or 5)
+        self.tanggal_kedaluwarsa = str(data.get("tanggal_kedaluwarsa") or "-").strip()
         self._inventory_service = inventory_service
 
     def tambah_stok(self, jumlah: float) -> bool:
         if jumlah <= 0:
             return False
         self.stok += float(jumlah)
-        self._sync_stok()
+        self.simpan_ke_spreadsheet()
         return True
 
     def kurangi_stok(self, jumlah: float) -> bool:
         if jumlah <= 0 or self.stok < jumlah:
             return False
         self.stok -= float(jumlah)
-        self._sync_stok()
+        self.simpan_ke_spreadsheet()
         return True
 
-    def _sync_stok(self) -> None:
+    def simpan_ke_spreadsheet(self) -> None:
         if self._inventory_service and getattr(self._inventory_service, "produk_repo", None):
             stok_int = int(self.stok)
             tersedia = 1 if stok_int > 0 else 0
+            payload = {
+                "nama": self.nama_bahan,
+                "stok": stok_int,
+                "tersedia": tersedia,
+            }
 
             def _sync():
                 try:
-                    self._inventory_service.produk_repo.update(
-                        self.id_produk, {"stok": stok_int, "tersedia": tersedia}
-                    )
+                    self._inventory_service.produk_repo.update(self.id_produk, payload)
                 except Exception as exc:
                     print(f"[StaffDashboard] Gagal update stok ke Spreadsheet: {exc}")
 
             threading.Thread(target=_sync, daemon=True).start()
+
+    def hapus_dari_spreadsheet(self) -> None:
+        if self._inventory_service and getattr(self._inventory_service, "produk_repo", None):
+            def _sync():
+                try:
+                    if hasattr(self._inventory_service.produk_repo, "delete"):
+                        self._inventory_service.produk_repo.delete(self.id_produk)
+                except Exception as exc:
+                    print(f"[StaffDashboard] Gagal menghapus item di Spreadsheet: {exc}")
+
+            threading.Thread(target=_sync, daemon=True).start()
+
+    def tampilkan_info(self) -> dict:
+        return {
+            "Kode Bahan": self.kode_bahan,
+            "Nama Bahan": self.nama_bahan,
+            "Stok": self.stok,
+            "Stok Minimum": self.stok_minimum,
+            "Satuan": self.satuan,
+            "Tanggal Kedaluwarsa": self.tanggal_kedaluwarsa,
+        }
 
 
 # =========================================================
@@ -160,9 +229,13 @@ class SeblakApp(ctk.CTk):
         self.configure(fg_color=self._bg_default)
 
         self.services = AppServices()
+        if hasattr(self.services, "loyalty") and getattr(self.services.loyalty, "order_service", None) is None:
+            self.services.loyalty.order_service = self.services.order
+
         self.auth_controller = AuthController(self.services.auth)
         self.current_user = None
         self._staff_dashboard = None
+        self._ml_view = None
         self._staff_sync_aktif = False
 
         self._container = ctk.CTkFrame(self, fg_color="transparent", corner_radius=0)
@@ -184,7 +257,6 @@ class SeblakApp(ctk.CTk):
         else:
             w = MOBILE_WIDTH
             h = min(MOBILE_HEIGHT, screen_h - 70)
-            # Reset minsize terlebih dahulu agar jendela bisa mengecil kembali setelah staf logout
             self.minsize(360, 620)
             self.configure(fg_color=self._bg_default)
 
@@ -211,6 +283,7 @@ class SeblakApp(ctk.CTk):
 
     def _bersihkan_staff_dashboard(self) -> None:
         self._staff_sync_aktif = False
+        self._ml_view = None
         if self._staff_dashboard is not None:
             self._staff_dashboard.pembaruan_aktif = False
             for attr in ("sidebar", "konten"):
@@ -294,8 +367,17 @@ class SeblakApp(ctk.CTk):
 
     # ================= STAFF ROUTES (DESKTOP) =================
     def _ambil_data_staff(self):
+        nama_map = {}
+        if hasattr(self.services, "auth"):
+            for plg in getattr(self.services.auth, "daftar_pelanggan", []):
+                try:
+                    profil = plg.tampilkan_profil()
+                    nama_map[str(profil.get("ID Pengguna", "")).strip()] = profil.get("Nama", "")
+                except Exception:
+                    pass
+
         orders_raw = getattr(self.services.order, "orders", [])
-        daftar_pesanan = [_PesananAdapter(o, self.services.order) for o in orders_raw]
+        daftar_pesanan = [_PesananAdapter(o, self.services.order, nama_map) for o in orders_raw]
 
         transaksi_raw = []
         if getattr(self.services.order, "transaksi_repo", None):
@@ -303,13 +385,36 @@ class SeblakApp(ctk.CTk):
                 transaksi_raw = self.services.order.transaksi_repo.get_all()
             except Exception:
                 pass
-        daftar_transaksi = [_TransaksiAdapter(t) for t in transaksi_raw]
-        if not daftar_transaksi and daftar_pesanan:
-            daftar_transaksi = [
-                _TransaksiAdapter({"status": "Berhasil", "total_bayar": p.hitung_total()})
-                for p in daftar_pesanan
-                if p.status.lower() != "dibatalkan"
-            ]
+
+        status_pesanan_map = {
+            str(o.get("nomor") or o.get("id_pesanan") or "").strip(): (
+                str(o.get("status") or "").strip(),
+                str(o.get("status_bayar") or "").strip(),
+            )
+            for o in orders_raw
+        }
+
+        daftar_transaksi = []
+        nomor_tercatat = set()
+        for t in transaksi_raw:
+            t_salin = dict(t)
+            no_pesanan = str(t_salin.get("nomor_pesanan") or "").strip()
+            if no_pesanan:
+                nomor_tercatat.add(no_pesanan)
+                st_order, st_bayar_order = status_pesanan_map.get(no_pesanan, ("", ""))
+                if st_order == "Selesai" or st_bayar_order.lower() == "lunas":
+                    t_salin["status_bayar"] = "Lunas"
+            daftar_transaksi.append(_TransaksiAdapter(t_salin))
+
+        for o in orders_raw:
+            no_pesanan = str(o.get("nomor") or o.get("id_pesanan") or "").strip()
+            if no_pesanan not in nomor_tercatat and (
+                str(o.get("status") or "") == "Selesai"
+                or str(o.get("status_bayar") or "").lower() == "lunas"
+            ):
+                daftar_transaksi.append(
+                    _TransaksiAdapter({"status_bayar": "Lunas", "jumlah_bayar": o.get("total") or 0})
+                )
 
         produk_raw = []
         if hasattr(self.services, "inventory"):
@@ -334,9 +439,21 @@ class SeblakApp(ctk.CTk):
             daftar_transaksi=daftar_transaksi,
             daftar_bahan=daftar_bahan,
         )
+        self._staff_dashboard.inventory_service = getattr(self.services, "inventory", None)
         self._atur_mode_layar("desktop")
 
-        # Tambahkan tombol Logout di bagian bawah sidebar DashboardView
+        # Pasang halaman Prediksi & ML ke dalam sidebar Dashboard Staf
+        if MLView is not None:
+            self._ml_view = MLView(self._staff_dashboard.area_halaman)
+            self._staff_dashboard.semua_halaman["Prediksi & ML"] = self._ml_view
+            self._staff_dashboard.buat_menu_sidebar("Prediksi & ML", "◈")
+            self._staff_dashboard.tombol_menu["Prediksi & ML"].pack(
+                fill="x",
+                pady=2,
+                after=self._staff_dashboard.tombol_menu["Persediaan"],
+            )
+
+        # Tombol Logout di bagian bawah sidebar
         tk.Button(
             self._staff_dashboard.sidebar,
             text="⏻  Keluar (Logout)",
