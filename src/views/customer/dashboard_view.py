@@ -140,3 +140,16 @@ class CustomerDashboard(ctk.CTkFrame):
         except Exception:
             pass
         self._perbarui_chrome(page)
+
+        if page in ("orders", "history"):
+            def _refresh_orders():
+                try:
+                    if hasattr(self.order.service, "segarkan_dari_spreadsheet"):
+                        self.order.service.segarkan_dari_spreadsheet()
+                    if self.current_page == page and self.winfo_exists():
+                        self.after(0, lambda: self.go(page, data) if False else None)
+                except Exception:
+                    pass
+
+            import threading
+            threading.Thread(target=_refresh_orders, daemon=True).start()
