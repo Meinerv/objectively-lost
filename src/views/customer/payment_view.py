@@ -5,9 +5,10 @@ from tkinter import messagebox
 import customtkinter as ctk
 
 from views.components.theme import Colors, Radius
+from ml.gudang_service import hitung_diskon_items_order
 from .widgets import (
     label, money, page_frame, title, section, card, muted, empty_state,
-    primary_button, outline_button,
+    divider, kv_row, primary_button, outline_button,
 )
 from views.components.icon_loader import muat_ikon
 
@@ -56,12 +57,32 @@ def build(parent, ctx, nomor):
         empty_state(inner, "Pesanan tidak ditemukan.", "Ke Pesanan", lambda: ctx.go("orders"))
         return frame
 
+    subtotal_asli, diskon_topping = hitung_diskon_items_order(order.get("items", []))
+    diskon_promo = int(float(order.get("diskon_promo") or 0))
+    potongan_poin = int(float(order.get("potongan_poin") or 0))
+    total_hemat = diskon_topping + diskon_promo + potongan_poin
+
     ringkas = card(inner, pady=14)
     ringkas.pack(fill="x", pady=10)
     label(ringkas.body, f"Pesanan #{order['nomor']}", 14, True).pack(anchor="w")
     label(ringkas.body, f"{order['tipe']}  |  {order['pembayaran']}", 12, False,
           Colors.TEXT_MUTED).pack(anchor="w")
     label(ringkas.body, money(order["total"]), 26, True, Colors.PRIMARY).pack(anchor="w", pady=(8, 0))
+
+    if total_hemat > 0:
+        divider(ringkas.body, pady=8)
+        if diskon_topping > 0:
+            kv_row(ringkas.body, "Harga normal", money(subtotal_asli), color=Colors.TEXT_MUTED)
+            kv_row(ringkas.body, "Diskon topping", f"-{money(diskon_topping)}", color=Colors.SUCCESS)
+        kv_row(ringkas.body, "Subtotal", money(order["subtotal"]))
+        if diskon_promo > 0:
+            kv_row(ringkas.body, f"Promo {order['kode_promo']}", f"-{money(diskon_promo)}",
+                   color=Colors.SUCCESS)
+        if potongan_poin > 0:
+            kv_row(ringkas.body, f"Poin ({order['poin_dipakai']})", f"-{money(potongan_poin)}",
+                   color=Colors.SUCCESS)
+        label(ringkas.body, f"Total hemat {money(total_hemat)}", 11, True, Colors.SUCCESS
+              ).pack(anchor="w", pady=(6, 0))
 
     def ke_tracking():
         ctx.go("tracking", nomor)
