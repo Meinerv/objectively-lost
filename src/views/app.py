@@ -90,8 +90,19 @@ class _PesananAdapter:
 
 class _TransaksiAdapter:
     def __init__(self, data: dict):
-        self._status = str(data.get("status") or data.get("status_pembayaran") or "Berhasil")
-        self._total = float(data.get("total_bayar") or data.get("jumlah") or data.get("total") or 0)
+        self._status = str(
+            data.get("status_bayar")
+            or data.get("status")
+            or data.get("status_pembayaran")
+            or "Berhasil"
+        )
+        self._total = float(
+            data.get("jumlah_bayar")
+            or data.get("total_bayar")
+            or data.get("jumlah")
+            or data.get("total")
+            or 0
+        )
 
     def get_status_pembayaran(self) -> str:
         return self._status

@@ -1,6 +1,7 @@
 import tkinter as tk
 from tkinter import ttk, messagebox
 from datetime import datetime
+import customtkinter as ctk
 
 
 # =========================================================
@@ -16,6 +17,14 @@ WARNA_ABU = "#7B8794"
 WARNA_HIJAU = "#218838"
 WARNA_KUNING = "#D99A16"
 WARNA_MERAH = "#D64545"
+
+SUBJUDUL_HALAMAN = {
+    "Dashboard": "Pantau aktivitas dan operasional Seblakin",
+    "Pesanan": "Kelola status dan detail pesanan pelanggan",
+    "Persediaan": "Pantau dan perbarui stok bahan dasar",
+    "Prediksi": "Estimasi pendapatan, porsi, dan belanja bahan berbasis Machine Learning",
+    "Stok Makanan": "Monitoring stok gudang, kadaluarsa, diskon otomatis, dan restock",
+}
 
 
 # =========================================================
@@ -114,6 +123,13 @@ class DashboardView(OrderView, StockView):
         self.pembaruan_aktif = True
         self.halaman_aktif = "Dashboard"
 
+        # State lazy-load untuk modul ML (Prediksi & Stok Makanan)
+        self.forecast_controller = None
+        self.forecast_view = None
+        self.food_waste_view = None
+        self.wadah_prediksi = None
+        self.wadah_stok_makanan = None
+
         self.root.title("Seblakin - Dashboard Staf")
         self.root.geometry("1250x780")
         self.root.minsize(1050, 650)
@@ -168,7 +184,6 @@ class DashboardView(OrderView, StockView):
     def buat_tampilan(self):
 
         # SIDEBAR
-
         self.sidebar = tk.Frame(
             self.root,
             bg=WARNA_SIDEBAR,
@@ -203,6 +218,8 @@ class DashboardView(OrderView, StockView):
         self.buat_menu_sidebar("Dashboard", "▣")
         self.buat_menu_sidebar("Pesanan", "▤")
         self.buat_menu_sidebar("Persediaan", "▥")
+        self.buat_menu_sidebar("Prediksi", "▦")
+        self.buat_menu_sidebar("Stok Makanan", "▧")
 
         tk.Frame(
             self.sidebar,
@@ -227,7 +244,6 @@ class DashboardView(OrderView, StockView):
         )
 
         # KONTEN UTAMA
-
         self.konten = tk.Frame(
             self.root,
             bg=WARNA_BG
@@ -259,6 +275,8 @@ class DashboardView(OrderView, StockView):
         self.buat_halaman_dashboard()
         self.buat_halaman_pesanan()
         self.buat_halaman_persediaan()
+        self.buat_halaman_prediksi()
+        self.buat_halaman_stok_makanan()
 
         self.ganti_halaman("Dashboard")
 
@@ -271,7 +289,7 @@ class DashboardView(OrderView, StockView):
         tombol = tk.Button(
             self.sidebar,
             text=f"{ikon}  {nama}",
-            command=lambda: self.ganti_halaman(nama),
+            command=lambda n=nama: self.ganti_halaman(n),
             font=("Segoe UI", 10),
             fg="#E7EBF0",
             bg=WARNA_SIDEBAR,
@@ -323,12 +341,26 @@ class DashboardView(OrderView, StockView):
                 )
 
         self.label_judul.config(text=nama)
+        self.label_subjudul.config(
+            text=SUBJUDUL_HALAMAN.get(
+                nama,
+                "Pantau aktivitas dan operasional Seblakin"
+            )
+        )
 
         if nama == "Persediaan":
             self.tampilkan_stok()
 
         elif nama == "Pesanan":
             self.tampilkan_pesanan()
+
+        elif nama == "Prediksi":
+            self._muat_halaman_prediksi()
+            self._reset_scroll(self.wadah_prediksi)
+
+        elif nama == "Stok Makanan":
+            self._muat_halaman_stok_makanan()
+            self._reset_scroll(self.wadah_stok_makanan)
 
     # =====================================================
     # HEADER
@@ -364,13 +396,15 @@ class DashboardView(OrderView, StockView):
 
         self.label_judul.pack(anchor="w")
 
-        tk.Label(
+        self.label_subjudul = tk.Label(
             bagian_kiri,
-            text="Pantau aktivitas dan operasional Seblakin",
+            text=SUBJUDUL_HALAMAN["Dashboard"],
             font=("Segoe UI", 9),
             fg=WARNA_ABU,
             bg=WARNA_BG
-        ).pack(
+        )
+
+        self.label_subjudul.pack(
             anchor="w",
             pady=(3, 0)
         )
@@ -395,7 +429,7 @@ class DashboardView(OrderView, StockView):
         tk.Button(
             bagian_kanan,
             text="⟳  Perbarui Data",
-            command=self.perbarui_dashboard,
+            command=self.tombol_perbarui_data,
             bg=WARNA_UTAMA,
             fg="white",
             activebackground="#CE4C32",
@@ -524,30 +558,150 @@ class DashboardView(OrderView, StockView):
 
         area_tombol.pack(fill="x")
 
-        tk.Button(
-            area_tombol,
-            text="Kelola Pesanan",
-            command=lambda: self.ganti_halaman("Pesanan"),
-            bg="#3478C8",
-            fg="white",
-            relief="flat",
-            padx=20,
-            pady=12
-        ).pack(
-            side="left",
-            padx=(0, 10)
-        )
+        for teks, target, warna in [
+            ("Kelola Pesanan", "Pesanan", "#3478C8"),
+            ("Kelola Persediaan", "Persediaan", WARNA_UTAMA),
+            ("Prediksi Penjualan", "Prediksi", WARNA_HIJAU),
+            ("Stok Makanan", "Stok Makanan", WARNA_KUNING),
+        ]:
+            tk.Button(
+                area_tombol,
+                text=teks,
+                command=lambda t=target: self.ganti_halaman(t),
+                bg=warna,
+                fg="white",
+                activebackground=warna,
+                activeforeground="white",
+                font=("Segoe UI", 9, "bold"),
+                relief="flat",
+                cursor="hand2",
+                padx=18,
+                pady=12
+            ).pack(
+                side="left",
+                padx=(0, 10)
+            )
 
-        tk.Button(
-            area_tombol,
-            text="Kelola Persediaan",
-            command=lambda: self.ganti_halaman("Persediaan"),
-            bg=WARNA_UTAMA,
-            fg="white",
-            relief="flat",
-            padx=20,
-            pady=12
-        ).pack(side="left")
+    # =====================================================
+    # HALAMAN ML: PREDIKSI & STOK MAKANAN
+    # =====================================================
+
+    def buat_halaman_prediksi(self):
+        halaman = tk.Frame(
+            self.area_halaman,
+            bg=WARNA_BG
+        )
+        self.semua_halaman["Prediksi"] = halaman
+
+        self.wadah_prediksi = ctk.CTkScrollableFrame(
+            halaman,
+            fg_color=WARNA_BG,
+            bg_color=WARNA_BG,
+            corner_radius=0,
+            scrollbar_button_color="#CBD5E1",
+            scrollbar_button_hover_color=WARNA_UTAMA,
+        )
+        self.wadah_prediksi.pack(fill="both", expand=True)
+
+    def buat_halaman_stok_makanan(self):
+        halaman = tk.Frame(
+            self.area_halaman,
+            bg=WARNA_BG
+        )
+        self.semua_halaman["Stok Makanan"] = halaman
+
+        self.wadah_stok_makanan = ctk.CTkScrollableFrame(
+            halaman,
+            fg_color=WARNA_BG,
+            bg_color=WARNA_BG,
+            corner_radius=0,
+            scrollbar_button_color="#CBD5E1",
+            scrollbar_button_hover_color=WARNA_UTAMA,
+        )
+        self.wadah_stok_makanan.pack(fill="both", expand=True)
+
+    def _ambil_forecast_controller(self):
+        if self.forecast_controller is None:
+            from controllers.forecast_controller import ForecastController
+            self.forecast_controller = ForecastController()
+        return self.forecast_controller
+
+    def _muat_halaman_prediksi(self):
+        if self.forecast_view is not None:
+            return
+
+        for widget in self.wadah_prediksi.winfo_children():
+            widget.destroy()
+
+        try:
+            self.root.config(cursor="watch")
+            self.root.update_idletasks()
+            from views.ml.forecast_view import ForecastView
+            controller = self._ambil_forecast_controller()
+            self.forecast_view = ForecastView(
+                self.wadah_prediksi,
+                controller=controller
+            )
+            self.forecast_view.pack(fill="both", expand=True, padx=4, pady=4)
+        except Exception as exc:
+            self.forecast_view = None
+            tk.Label(
+                self.wadah_prediksi,
+                text=f"Gagal memuat halaman Prediksi:\n{exc}",
+                font=("Segoe UI", 10),
+                fg=WARNA_MERAH,
+                bg=WARNA_BG,
+                justify="left",
+                wraplength=760,
+            ).pack(anchor="w", padx=16, pady=20)
+        finally:
+            self.root.config(cursor="")
+
+    def _muat_halaman_stok_makanan(self):
+        if self.food_waste_view is not None:
+            return
+
+        for widget in self.wadah_stok_makanan.winfo_children():
+            widget.destroy()
+
+        try:
+            self.root.config(cursor="watch")
+            self.root.update_idletasks()
+            from views.ml.food_waste_view import FoodWasteView
+
+            controller = None
+            try:
+                controller = self._ambil_forecast_controller()
+            except Exception:
+                controller = None
+
+            self.food_waste_view = FoodWasteView(
+                self.wadah_stok_makanan,
+                controller=controller
+            )
+            self.food_waste_view.pack(fill="both", expand=True, padx=4, pady=4)
+        except Exception as exc:
+            self.food_waste_view = None
+            tk.Label(
+                self.wadah_stok_makanan,
+                text=f"Gagal memuat halaman Stok Makanan:\n{exc}",
+                font=("Segoe UI", 10),
+                fg=WARNA_MERAH,
+                bg=WARNA_BG,
+                justify="left",
+                wraplength=760,
+            ).pack(anchor="w", padx=16, pady=20)
+        finally:
+            self.root.config(cursor="")
+
+    @staticmethod
+    def _reset_scroll(scrollable_frame):
+        if scrollable_frame is None:
+            return
+        try:
+            scrollable_frame._parent_canvas.yview_moveto(0)
+        except Exception:
+            pass
 
     # =====================================================
     # KARTU DASHBOARD
@@ -615,7 +769,7 @@ class DashboardView(OrderView, StockView):
             try:
                 status = transaksi.get_status_pembayaran()
 
-                if str(status).lower() == "berhasil":
+                if str(status).strip().lower() in ("berhasil", "lunas"):
                     total += transaksi.get_total_bayar()
 
             except (AttributeError, TypeError, ValueError):
@@ -660,6 +814,21 @@ class DashboardView(OrderView, StockView):
     # =====================================================
     # MEMPERBARUI DASHBOARD
     # =====================================================
+
+    def tombol_perbarui_data(self):
+        """Dipanggil saat staf menekan tombol 'Perbarui Data' secara manual."""
+        self.perbarui_dashboard()
+        if self.halaman_aktif == "Stok Makanan":
+            if self.food_waste_view is None:
+                self._muat_halaman_stok_makanan()
+            else:
+                try:
+                    self.food_waste_view._muat_ulang_data()
+                except Exception as exc:
+                    messagebox.showerror(
+                        "Gagal Memuat Stok",
+                        f"Terjadi kesalahan saat menyegarkan data:\n{exc}"
+                    )
 
     def perbarui_dashboard(self):
 
@@ -742,7 +911,7 @@ class DashboardView(OrderView, StockView):
 
 if __name__ == "__main__":
 
-    root = tk.Tk()
+    root = ctk.CTk()
 
     aplikasi = DashboardView(root)
 
